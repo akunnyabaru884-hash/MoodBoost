@@ -1,0 +1,1574 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ModBoost — Manajer Modul Performa HP</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            surface: {
+              950: '#0b0f14',
+              900: '#111720',
+              800: '#18212e',
+              700: '#233042',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --accent: #10b981;
+      --accent-soft: rgba(16, 185, 129, 0.14);
+      --accent-border: rgba(16, 185, 129, 0.45);
+      --accent-text: #6ee7b7;
+      --accent-glow: rgba(16, 185, 129, 0.22);
+      --bg-grad: radial-gradient(circle at top right, rgba(16, 185, 129, 0.10), transparent 48%);
+    }
+    body[data-mode="harian"] {
+      --accent: #10b981;
+      --accent-soft: rgba(16, 185, 129, 0.15);
+      --accent-border: rgba(16, 185, 129, 0.45);
+      --accent-text: #6ee7b7;
+      --accent-glow: rgba(16, 185, 129, 0.24);
+      --bg-grad: radial-gradient(circle at top right, rgba(16, 185, 129, 0.12), transparent 50%);
+    }
+    body[data-mode="seimbang"] {
+      --accent: #f59e0b;
+      --accent-soft: rgba(245, 158, 11, 0.15);
+      --accent-border: rgba(245, 158, 11, 0.48);
+      --accent-text: #fcd34d;
+      --accent-glow: rgba(245, 158, 11, 0.24);
+      --bg-grad: radial-gradient(circle at top right, rgba(245, 158, 11, 0.12), transparent 50%);
+    }
+    body[data-mode="game"] {
+      --accent: #ef4444;
+      --accent-soft: rgba(239, 68, 68, 0.16);
+      --accent-border: rgba(239, 68, 68, 0.55);
+      --accent-text: #fca5a5;
+      --accent-glow: rgba(239, 68, 68, 0.28);
+      --bg-grad: radial-gradient(circle at top right, rgba(239, 68, 68, 0.16), transparent 52%);
+    }
+    body[data-mode="custom"] {
+      --accent: #8b5cf6;
+      --accent-soft: rgba(139, 92, 246, 0.16);
+      --accent-border: rgba(139, 92, 246, 0.50);
+      --accent-text: #c4b5fd;
+      --accent-glow: rgba(139, 92, 246, 0.25);
+      --bg-grad: radial-gradient(circle at top right, rgba(139, 92, 246, 0.14), transparent 52%);
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #07090d;
+      background-image: var(--bg-grad);
+      color: #f1f5f9;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-image 0.35s ease;
+    }
+    .theme-border { border-color: var(--accent-border) !important; }
+    .theme-bg-soft { background-color: var(--accent-soft) !important; }
+    .theme-text { color: var(--accent-text) !important; }
+    .theme-solid { background-color: var(--accent) !important; color: #05070a !important; }
+    .theme-glow { box-shadow: 0 0 22px -6px var(--accent-glow); }
+    .theme-bar { background: linear-gradient(90deg, var(--accent), #f8fafc) !important; }
+    .rog-card {
+      clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @media (orientation: landscape) and (min-width: 640px) {
+      .app-shell {
+        max-width: 64rem;
+        padding-left: 5.25rem;
+        padding-bottom: 1.5rem;
+      }
+      .app-nav {
+        top: 0;
+        bottom: 0;
+        left: 0;
+        transform: none;
+        width: 5.25rem;
+        max-width: 5.25rem;
+        grid-template-columns: 1fr;
+        grid-auto-rows: min-content;
+        align-content: center;
+        gap: 0.75rem;
+        border-top: none;
+        border-right: 1px solid rgba(51, 65, 85, 0.7);
+      }
+      .beranda-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1rem;
+        align-items: start;
+      }
+      .beranda-span-2 {
+        grid-column: span 2 / span 2;
+      }
+    }
+    @media (min-width: 768px) {
+      .app-shell {
+        max-width: 64rem;
+        padding-left: 5.25rem;
+        padding-bottom: 1.5rem;
+      }
+      .app-nav {
+        top: 0;
+        bottom: 0;
+        left: 0;
+        transform: none;
+        width: 5.25rem;
+        max-width: 5.25rem;
+        grid-template-columns: 1fr;
+        grid-auto-rows: min-content;
+        align-content: center;
+        gap: 0.75rem;
+        border-top: none;
+        border-right: 1px solid rgba(51, 65, 85, 0.7);
+      }
+      .beranda-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1rem;
+        align-items: start;
+      }
+      .beranda-span-2 {
+        grid-column: span 2 / span 2;
+      }
+    }
+  </style>
+</head>
+<body data-mode="harian" class="min-h-screen flex flex-col items-center text-slate-100">
+  <!-- App Shell (Mobile-First Container) -->
+  <div class="app-shell w-full max-w-md min-h-screen flex flex-col bg-[#080b10]/85 backdrop-blur-sm sm:border-x sm:border-slate-800/80 relative pb-20">
+
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 bg-surface-950/90 backdrop-blur border-b border-slate-800/80 px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl theme-bg-soft border theme-border theme-glow flex items-center justify-center shrink-0 transition">
+          <svg class="w-5 h-5 theme-text transition" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base font-bold leading-tight tracking-tight truncate">ModBoost</h1>
+          <p class="text-[11px] text-slate-400 truncate">Manajer Modul Performa (Prototipe)</p>
+        </div>
+      </div>
+
+      <button id="shizukuToggleBtn" type="button"
+        class="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium border transition active:scale-95 bg-emerald-500/15 border-emerald-500/40 text-emerald-300">
+        <span id="shizukuDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span id="shizukuLabel">Shizuku Aktif</span>
+      </button>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 px-4 py-4 space-y-4">
+
+      <!-- TAB: BERANDA -->
+      <section id="view-beranda" class="space-y-4 beranda-grid">
+        <!-- Info Banner -->
+        <div class="beranda-span-2 rog-card bg-surface-900/90 border border-slate-800 p-3.5 text-xs text-slate-300 leading-relaxed flex items-start gap-2.5">
+          <svg class="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+          <div>
+            Simulasi antarmuka aplikasi Android non-root. Kamu bisa mencoba preset, memasang modul, dan menekan <strong class="text-white">Export .sh</strong> untuk mengunduh script siap pakai ke <strong class="text-white">Brevent</strong>.
+          </div>
+        </div>
+
+        <!-- Status Summary -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="rounded-2xl bg-surface-900 border border-slate-800 p-3.5">
+            <p class="text-[11px] text-slate-400 font-medium">Modul Aktif</p>
+            <div class="mt-1 flex items-baseline gap-1.5">
+              <span id="statActiveCount" class="text-2xl font-bold text-white">0</span>
+              <span id="statTotalCount" class="text-xs text-slate-400">/ 0</span>
+            </div>
+            <p id="statPresetBadge" class="mt-1 text-[11px] font-medium text-emerald-400">Mode Harian</p>
+          </div>
+
+          <div class="rounded-2xl bg-surface-900 border border-slate-800 p-3.5">
+            <p class="text-[11px] text-slate-400 font-medium">Suhu Simulasi</p>
+            <div class="mt-1 flex items-baseline gap-1">
+              <span id="statTempValue" class="text-2xl font-bold text-white">36</span>
+              <span class="text-sm text-slate-400">°C</span>
+            </div>
+            <p id="statTempStatus" class="mt-1 text-[11px] font-medium text-emerald-400">Aman & stabil</p>
+          </div>
+        </div>
+
+        <!-- Preset Selector -->
+        <div class="rounded-2xl bg-surface-900 border border-slate-800 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-white">Preset Mode Cepat</h2>
+            <span class="text-[11px] text-slate-400">Sekali ketuk</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-preset="harian"
+              class="preset-btn rounded-xl border p-2.5 text-center transition active:scale-95">
+              <div class="w-2.5 h-2.5 rounded-full bg-emerald-400 mx-auto mb-1"></div>
+              <div class="text-xs font-semibold">Normal</div>
+              <div class="text-[10px] opacity-75 mt-0.5">Hijau · Hemat</div>
+            </button>
+            <button type="button" data-preset="seimbang"
+              class="preset-btn rounded-xl border p-2.5 text-center transition active:scale-95">
+              <div class="w-2.5 h-2.5 rounded-full bg-amber-400 mx-auto mb-1"></div>
+              <div class="text-xs font-semibold">Seimbang</div>
+              <div class="text-[10px] opacity-75 mt-0.5">Kuning · Stabil</div>
+            </button>
+            <button type="button" data-preset="game"
+              class="preset-btn rounded-xl border p-2.5 text-center transition active:scale-95">
+              <div class="w-2.5 h-2.5 rounded-full bg-red-500 mx-auto mb-1"></div>
+              <div class="text-xs font-semibold">Fokus Game</div>
+              <div class="text-[10px] opacity-75 mt-0.5">Merah · Turbo</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Thermal Throttling Simulator -->
+        <div class="rounded-2xl bg-surface-900 border border-slate-800 p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label for="tempSlider" class="text-sm font-semibold text-white">Tes Peringatan Suhu</label>
+            <span id="tempSliderLabel" class="text-xs font-mono text-slate-300">36°C</span>
+          </div>
+          <input id="tempSlider" type="range" min="30" max="48" value="36"
+            class="w-full accent-emerald-500 cursor-pointer" />
+          <div id="thermalWarningBox" class="hidden rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200 leading-relaxed">
+            Suhu HP tinggi. Sebaiknya jeda bermain sejenak atau turun ke mode <strong class="text-amber-100">Seimbang</strong> agar tidak terjadi <span class="italic">thermal throttling</span>.
+          </div>
+        </div>
+
+        <!-- Game Space Quick Launch -->
+        <div class="beranda-span-2 rog-card theme-bg-soft border theme-border theme-glow p-4 flex items-center justify-between gap-3 transition">
+          <div class="min-w-0">
+            <p class="text-[10px] font-bold uppercase tracking-widest theme-text">Game Space</p>
+            <h3 id="homeGameTitle" class="text-sm font-bold text-white truncate mt-0.5">Mobile Legends</h3>
+            <p class="text-[11px] text-slate-300 truncate">Masuk game dengan mode fokus otomatis</p>
+          </div>
+          <button id="homeQuickLaunchBtn" type="button"
+            class="shrink-0 rounded-xl theme-solid hover:opacity-90 font-bold text-xs px-4 py-2.5 transition active:scale-95">
+            Mainkan
+          </button>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="beranda-span-2 grid grid-cols-2 gap-3">
+          <button id="exportScriptBtn" type="button"
+            class="rounded-xl theme-solid hover:opacity-90 font-bold text-xs py-3 px-3 transition active:scale-95 flex items-center justify-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/>
+            </svg>
+            Export Script .sh
+          </button>
+          <button id="rollbackAllBtn" type="button"
+            class="rounded-xl bg-surface-800 hover:bg-surface-700 border border-slate-700 text-slate-200 font-semibold text-xs py-3 px-3 transition active:scale-95 flex items-center justify-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+            </svg>
+            Normal (Rollback)
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB: MODUL -->
+      <section id="view-modul" class="hidden space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold text-white">Daftar Modul Performa</h2>
+            <p class="text-[11px] text-slate-400">Aktifkan atau tambah modul custom</p>
+          </div>
+          <div class="shrink-0 flex items-center gap-1.5">
+            <button id="installModuleFileBtn" type="button"
+              class="inline-flex items-center gap-1 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 text-xs font-semibold px-2.5 py-2 transition active:scale-95">
+              Install File
+            </button>
+            <button id="openAddModuleModalBtn" type="button"
+              class="inline-flex items-center gap-1 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-semibold px-2.5 py-2 transition active:scale-95">
+              + Manual
+            </button>
+            <input id="moduleFileInput" type="file" accept=".json,.sh,.txt" class="hidden" />
+          </div>
+        </div>
+
+        <!-- File Install Info Banner -->
+        <div class="rounded-xl bg-surface-900 border border-slate-800 px-3 py-2.5 flex items-center justify-between gap-2 text-[11px]">
+          <span class="text-slate-300 leading-snug">Dukung file modul <strong class="text-cyan-300">.json</strong> atau <strong class="text-emerald-300">.sh</strong></span>
+          <button id="downloadTemplateJsonBtn" type="button"
+            class="shrink-0 text-cyan-300 hover:text-cyan-200 font-semibold underline underline-offset-2">
+            Contoh .json
+          </button>
+        </div>
+
+        <!-- Category Filter -->
+        <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+          <button type="button" data-filter="all" class="filter-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition">Semua</button>
+          <button type="button" data-filter="sistem" class="filter-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition">Sistem</button>
+          <button type="button" data-filter="game" class="filter-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition">Game</button>
+          <button type="button" data-filter="custom" class="filter-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition">Custom</button>
+        </div>
+
+        <div id="moduleListContainer" class="space-y-2.5"></div>
+      </section>
+
+      <!-- TAB: GAME -->
+      <section id="view-game" class="hidden space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold text-white">Profil Otomatis Per-Game</h2>
+            <p class="text-[11px] text-slate-400">Terapkan modul performa khusus tiap game</p>
+          </div>
+          <button id="openAddGameModalBtn" type="button"
+            class="shrink-0 inline-flex items-center gap-1 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 text-xs font-semibold px-3 py-2 transition active:scale-95">
+            + Game
+          </button>
+        </div>
+
+        <div id="gameListContainer" class="space-y-2.5"></div>
+      </section>
+
+      <!-- TAB: LOG -->
+      <section id="view-log" class="hidden space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold text-white">Log Eksekusi Transparan</h2>
+            <p class="text-[11px] text-slate-400">Semua perintah shell yang dijalankan modul</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="copyLogBtn" type="button"
+              class="rounded-lg bg-surface-800 hover:bg-surface-700 border border-slate-700 text-slate-200 text-xs font-medium px-2.5 py-1.5 transition active:scale-95">
+              Salin
+            </button>
+            <button id="clearLogBtn" type="button"
+              class="rounded-lg bg-surface-800 hover:bg-surface-700 border border-slate-700 text-slate-300 text-xs font-medium px-2.5 py-1.5 transition active:scale-95">
+              Bersihkan
+            </button>
+          </div>
+        </div>
+
+        <div id="logContainer" class="rounded-2xl bg-[#070a0e] border border-slate-800 p-3 font-mono text-[11px] leading-relaxed space-y-1.5 min-h-[280px] max-h-[60vh] overflow-y-auto"></div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="app-nav fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-30 bg-[#07090d]/95 backdrop-blur border-t border-slate-800/80 grid grid-cols-4 px-2 py-1.5">
+      <button type="button" data-tab="beranda" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+        </svg>
+        <span class="text-[10px] font-medium mt-0.5">Beranda</span>
+      </button>
+      <button type="button" data-tab="modul" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+        </svg>
+        <span class="text-[10px] font-medium mt-0.5">Modul</span>
+      </button>
+      <button type="button" data-tab="game" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z"/>
+        </svg>
+        <span class="text-[10px] font-medium mt-0.5">Game</span>
+      </button>
+      <button type="button" data-tab="log" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+        </svg>
+        <span class="text-[10px] font-medium mt-0.5">Log</span>
+      </button>
+    </nav>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden max-w-[90vw] px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-medium text-white shadow-xl"></div>
+
+    <!-- Modal: Tambah Modul Custom -->
+    <div id="addModuleModal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
+      <div class="w-full max-w-md rounded-2xl bg-surface-900 border border-slate-700 p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-white">Tambah / Import Modul Custom</h3>
+          <button type="button" data-close-modal="addModuleModal" class="text-slate-400 hover:text-white text-sm px-2 py-1">Tutup</button>
+        </div>
+        <form id="addModuleForm" class="space-y-2.5 text-xs">
+          <div>
+            <label for="modName" class="block text-slate-400 mb-1">Nama Modul</label>
+            <input id="modName" type="text" required placeholder="Contoh: Mode Senyap Notifikasi"
+              class="w-full rounded-xl bg-surface-950 border border-slate-700 px-3 py-2 text-white focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label for="modDesc" class="block text-slate-400 mb-1">Deskripsi Singkat</label>
+            <input id="modDesc" type="text" required placeholder="Fungsi modul ini secara singkat"
+              class="w-full rounded-xl bg-surface-950 border border-slate-700 px-3 py-2 text-white focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label for="modApply" class="block text-slate-400 mb-1">Perintah Aktif (apply.sh)</label>
+            <input id="modApply" type="text" required placeholder="Contoh: settings put global zen_mode 1"
+              class="w-full rounded-xl bg-surface-950 border border-slate-700 px-3 py-2 font-mono text-emerald-300 focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label for="modRevert" class="block text-slate-400 mb-1">Perintah Normal (revert.sh)</label>
+            <input id="modRevert" type="text" placeholder="Contoh: settings put global zen_mode 0"
+              class="w-full rounded-xl bg-surface-950 border border-slate-700 px-3 py-2 font-mono text-slate-200 focus:outline-none focus:border-emerald-500" />
+          </div>
+          <p class="text-[11px] text-amber-300/90">Pemeriksa keamanan aktif: perintah berbahaya seperti <code>rm -rf</code> akan ditolak otomatis.</p>
+          <div class="pt-1 flex gap-2">
+            <button type="button" id="modalPickFileBtn" class="flex-1 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 font-semibold py-2.5 transition">Pilih File (.json/.sh)</button>
+            <button type="submit" class="flex-1 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold py-2.5 transition">Pasang Manual</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal: Tambah Game -->
+    <div id="addGameModal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
+      <div class="w-full max-w-md rounded-2xl bg-surface-900 border border-slate-700 p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-white">Tambah Profil Game</h3>
+          <button type="button" data-close-modal="addGameModal" class="text-slate-400 hover:text-white text-sm px-2 py-1">Tutup</button>
+        </div>
+        <form id="addGameForm" class="space-y-2.5 text-xs">
+          <div>
+            <label for="gameName" class="block text-slate-400 mb-1">Nama Game</label>
+            <input id="gameName" type="text" required placeholder="Contoh: Call of Duty Mobile"
+              class="w-full rounded-xl bg-surface-950 border border-slate-700 px-3 py-2 text-white focus:outline-none focus:border-cyan-500" />
+          </div>
+          <div>
+            <label for="gamePkg" class="block text-slate-400 mb-1">Nama Paket Android</label>
+            <input id="gamePkg" type="text" required placeholder="Contoh: com.garena.game.codm"
+              class="w-full rounded-xl bg-surface-950 border border-slate-700 px-3 py-2 font-mono text-cyan-300 focus:outline-none focus:border-cyan-500" />
+          </div>
+          <div class="pt-1 flex gap-2">
+            <button type="submit" class="flex-1 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold py-2.5 transition">Simpan Profil</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Overlay: Game Space Launch (Ala HP Gaming) -->
+    <div id="gameLaunchOverlay" class="fixed inset-0 z-50 hidden bg-[#05080c]/95 backdrop-blur-md flex items-center justify-center p-4 overflow-hidden select-none">
+      <!-- Left-Edge Swipe Zone & Handle (Ala Game Genie / Game Turbo) -->
+      <div id="edgeSwipeZone" class="fixed left-0 top-0 bottom-0 w-7 z-[60] flex items-center justify-start cursor-pointer" title="Gesek ke kanan atau ketuk untuk membuka Game Sidebar">
+        <div class="w-1.5 h-24 rounded-r-full theme-solid theme-glow opacity-90 hover:w-2.5 transition-all"></div>
+      </div>
+
+      <!-- Left Sidebar Drawer: Info Performa & Jendela Mengambang -->
+      <aside id="gameSidebar" class="fixed left-0 top-0 bottom-0 w-72 max-w-[85vw] z-[70] -translate-x-full transition-transform duration-300 ease-out bg-[#090d14]/98 backdrop-blur-xl border-r theme-border shadow-2xl flex flex-col p-4 space-y-4 overflow-y-auto">
+        <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-800">
+          <div>
+            <p class="text-[10px] font-bold uppercase tracking-widest theme-text">Game Sidebar</p>
+            <h4 class="text-sm font-bold text-white">Panel Cepat & Mengambang</h4>
+          </div>
+          <button id="closeSidebarBtn" type="button" class="rounded-lg bg-surface-800 hover:bg-surface-700 border border-slate-700 text-slate-300 text-xs px-2.5 py-1.5">Tutup</button>
+        </div>
+
+        <!-- Info Tambahan Real-time (Simulasi) -->
+        <div class="grid grid-cols-2 gap-2">
+          <div class="rog-card bg-surface-900 border border-slate-800 p-2.5">
+            <p class="text-[10px] text-slate-400">FPS Target</p>
+            <p id="sidebarFpsVal" class="text-base font-bold theme-text mt-0.5">90 FPS</p>
+          </div>
+          <div class="rog-card bg-surface-900 border border-slate-800 p-2.5">
+            <p class="text-[10px] text-slate-400">Suhu HP</p>
+            <p id="sidebarTempVal" class="text-base font-bold text-white mt-0.5">36°C</p>
+          </div>
+          <div class="rog-card bg-surface-900 border border-slate-800 p-2.5">
+            <p class="text-[10px] text-slate-400">RAM Bebas</p>
+            <p id="sidebarRamVal" class="text-base font-bold text-cyan-300 mt-0.5">4.2 GB</p>
+          </div>
+          <div class="rog-card bg-surface-900 border border-slate-800 p-2.5">
+            <p class="text-[10px] text-slate-400">Baterai</p>
+            <p class="text-base font-bold text-emerald-400 mt-0.5">82%</p>
+          </div>
+        </div>
+
+        <!-- Pilih Target FPS Cepat -->
+        <div class="space-y-1.5">
+          <p class="text-[11px] font-semibold text-slate-300">Mode Frame Rate</p>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" data-fps-choice="60" class="fps-btn rounded-lg border border-slate-700 bg-surface-900 py-1.5 text-xs font-semibold text-slate-300 transition">60</button>
+            <button type="button" data-fps-choice="90" class="fps-btn rounded-lg border theme-border theme-bg-soft py-1.5 text-xs font-semibold theme-text transition">90</button>
+            <button type="button" data-fps-choice="120" class="fps-btn rounded-lg border border-slate-700 bg-surface-900 py-1.5 text-xs font-semibold text-slate-300 transition">120</button>
+          </div>
+        </div>
+
+        <!-- Pintasan Cepat -->
+        <div class="space-y-1.5">
+          <p class="text-[11px] font-semibold text-slate-300">Kontrol Cepat</p>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="sidebarDndBtn" type="button" class="rounded-xl border border-slate-700 bg-surface-900 p-2 text-[11px] font-medium text-slate-200 transition">DND: Mati</button>
+            <button id="sidebarBoostRamBtn" type="button" class="rounded-xl border border-slate-700 bg-surface-900 p-2 text-[11px] font-medium text-cyan-300 transition">Bersih RAM</button>
+          </div>
+        </div>
+
+        <!-- Jendela Mengambang (Floating Windows) -->
+        <div class="space-y-2 pt-1">
+          <p class="text-[11px] font-semibold text-slate-300">Jendela Mengambang</p>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-open-float="hud" class="rounded-xl border border-slate-700 bg-surface-900 hover:border-slate-500 p-2.5 text-left transition">
+              <div class="text-xs font-bold text-white">Mini HUD</div>
+              <div class="text-[10px] text-slate-400">FPS & suhu</div>
+            </button>
+            <button type="button" data-open-float="notes" class="rounded-xl border border-slate-700 bg-surface-900 hover:border-slate-500 p-2.5 text-left transition">
+              <div class="text-xs font-bold text-white">Catatan</div>
+              <div class="text-[10px] text-slate-400">Info taktik</div>
+            </button>
+            <button type="button" data-open-float="chat" class="rounded-xl border border-slate-700 bg-surface-900 hover:border-slate-500 p-2.5 text-left transition">
+              <div class="text-xs font-bold text-white">Chat Mini</div>
+              <div class="text-[10px] text-slate-400">Balas cepat</div>
+            </button>
+            <button type="button" data-open-float="browser" class="rounded-xl border border-slate-700 bg-surface-900 hover:border-slate-500 p-2.5 text-left transition">
+              <div class="text-xs font-bold text-white">Panduan</div>
+              <div class="text-[10px] text-slate-400">Tips & build</div>
+            </button>
+          </div>
+        </div>
+        <p class="text-[10px] text-slate-400 leading-relaxed pt-1 border-t border-slate-800">
+          Tips: Gesek tepi kiri layar ke kanan untuk membuka panel ini kapan saja saat bermain.
+        </p>
+      </aside>
+
+      <!-- Floating Windows Layer (Draggable) -->
+      <div id="floatingLayer" class="fixed inset-0 z-[65] pointer-events-none"></div>
+      <div class="w-full max-w-sm rog-card rounded-2xl bg-gradient-to-b from-surface-900 to-[#080a0e] border theme-border theme-glow p-5 shadow-2xl space-y-4 text-center relative overflow-hidden">
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full theme-bg-soft border theme-border theme-text text-[10px] font-bold uppercase tracking-widest">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          Game Space Turbo
+        </div>
+
+        <div class="mx-auto w-20 h-20 rounded-2xl bg-gradient-to-br from-emerald-500/25 to-cyan-500/20 border border-emerald-400/40 flex items-center justify-center shadow-inner">
+          <svg class="w-10 h-10 text-emerald-300" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z"/>
+          </svg>
+        </div>
+
+        <div>
+          <h3 id="launchGameName" class="text-lg font-bold text-white">Mobile Legends</h3>
+          <p id="launchGamePkg" class="text-[11px] font-mono text-slate-400 mt-0.5">com.mobile.legends</p>
+        </div>
+
+        <div class="space-y-2">
+          <div class="w-full h-2.5 rounded-full bg-surface-950 border border-slate-800 overflow-hidden">
+            <div id="launchProgressBar" class="h-full theme-bar transition-all duration-300" style="width: 0%;"></div>
+          </div>
+          <p id="launchStatusText" class="text-xs text-cyan-300 font-medium">Menyiapkan mode fokus...</p>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 pt-1">
+          <div class="rounded-xl bg-surface-950/90 border border-slate-800 p-2">
+            <p class="text-[10px] text-slate-400">Modul</p>
+            <p id="launchModCount" class="text-sm font-bold text-emerald-400 mt-0.5">0</p>
+          </div>
+          <div class="rounded-xl bg-surface-950/90 border border-slate-800 p-2">
+            <p class="text-[10px] text-slate-400">Profil</p>
+            <p class="text-sm font-bold text-cyan-300 mt-0.5">Turbo</p>
+          </div>
+          <div class="rounded-xl bg-surface-950/90 border border-slate-800 p-2">
+            <p class="text-[10px] text-slate-400">Suhu</p>
+            <p id="launchTempVal" class="text-sm font-bold text-white mt-0.5">36°C</p>
+          </div>
+        </div>
+
+        <p id="launchIntentNote" class="hidden text-[11px] text-slate-300 bg-surface-950 border border-slate-800 rounded-xl p-2.5 leading-relaxed">
+          Di versi APK Android nanti, tombol ini otomatis membuka game via <span class="font-mono text-emerald-300">getLaunchIntentForPackage()</span>.
+        </p>
+
+        <button id="openSidebarInlineBtn" type="button"
+          class="w-full rounded-xl theme-bg-soft border theme-border theme-text font-semibold text-xs py-2.5 transition active:scale-95">
+          &laquo; Gesek Kiri / Buka Game Sidebar &raquo;
+        </button>
+
+        <div class="flex gap-2 pt-1">
+          <button id="closeLaunchOverlayBtn" type="button"
+            class="flex-1 rounded-xl bg-surface-800 hover:bg-surface-700 border border-slate-700 text-slate-200 font-semibold text-xs py-2.5 transition">
+            Tutup
+          </button>
+          <button id="launchReturnNormalBtn" type="button"
+            class="flex-1 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 font-semibold text-xs py-2.5 transition">
+            Selesai Main
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: Export Script .sh -->
+    <div id="exportModal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
+      <div class="w-full max-w-md rounded-2xl bg-surface-900 border border-slate-700 p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-white">Script Brevent Siap Pakai</h3>
+          <button type="button" data-close-modal="exportModal" class="text-slate-400 hover:text-white text-sm px-2 py-1">Tutup</button>
+        </div>
+        <pre id="exportScriptPreview" class="rounded-xl bg-[#070a0e] border border-slate-800 p-3 font-mono text-[11px] text-emerald-300 max-h-60 overflow-auto whitespace-pre-wrap"></pre>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="copyExportBtn" type="button" class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs py-2.5 transition">Salin Script</button>
+          <button id="downloadExportBtn" type="button" class="rounded-xl bg-surface-800 hover:bg-surface-700 border border-slate-700 text-white font-semibold text-xs py-2.5 transition">Unduh .sh</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'modboost_proto_v1';
+
+      const DEFAULT_MODULES = [
+        {
+          id: 'anim-0x',
+          name: 'Animasi Instan (0x)',
+          category: 'sistem',
+          version: 'v1.0',
+          desc: 'Mematikan animasi jendela & transisi sementara agar layar terasa lebih responsif.',
+          applyCmd: 'settings put global window_animation_scale 0 && settings put global transition_animation_scale 0 && settings put global animator_duration_scale 0',
+          revertCmd: 'settings put global window_animation_scale 1 && settings put global transition_animation_scale 1 && settings put global animator_duration_scale 1',
+          safe: true,
+          enabled: false
+        },
+        {
+          id: 'trim-cache',
+          name: 'Bersih Cache Aman',
+          category: 'sistem',
+          version: 'v1.1',
+          desc: 'Meminta Android membersihkan cache aplikasi tidak terpakai tanpa menghapus data.',
+          applyCmd: 'pm trim-caches 4G',
+          revertCmd: '',
+          safe: true,
+          enabled: false
+        },
+        {
+          id: 'bg-dexopt',
+          name: 'Optimasi ART (bg-dexopt)',
+          category: 'sistem',
+          version: 'v1.2',
+          desc: 'Menjalankan kompilasi latar belakang resmi agar aplikasi lebih cepat dibuka.',
+          applyCmd: 'cmd package bg-dexopt-job',
+          revertCmd: '',
+          safe: true,
+          enabled: false
+        },
+        {
+          id: 'kill-bg',
+          name: 'Tutup Proses Latar (am kill-all)',
+          category: 'game',
+          version: 'v1.0',
+          desc: 'Membersihkan proses cache latar belakang sebelum sesi bermain game.',
+          applyCmd: 'am kill-all',
+          revertCmd: '',
+          safe: true,
+          enabled: false
+        },
+        {
+          id: 'game-mode-perf',
+          name: 'Game Mode API Performance',
+          category: 'game',
+          version: 'v1.3',
+          desc: 'Mengaktifkan profil performa resmi Android 12+ pada game yang dipilih.',
+          applyCmd: 'cmd game mode performance <paket_game>',
+          revertCmd: 'cmd game mode standard <paket_game>',
+          safe: true,
+          enabled: false
+        },
+        {
+          id: 'art-speed-profile',
+          name: 'Kompilasi Cepat Game (speed-profile)',
+          category: 'game',
+          version: 'v1.0',
+          desc: 'Mengoptimasi profil aplikasi game agar waktu muat lebih singkat.',
+          applyCmd: 'cmd package compile -m speed-profile -f <paket_game>',
+          revertCmd: '',
+          safe: true,
+          enabled: false
+        }
+      ];
+
+      const DEFAULT_GAMES = [
+        { id: 'ml', name: 'Mobile Legends', pkg: 'com.mobile.legends', autoProfile: true },
+        { id: 'ff', name: 'Free Fire', pkg: 'com.dts.freefireth', autoProfile: false },
+        { id: 'pubg', name: 'PUBG Mobile', pkg: 'com.tencent.ig', autoProfile: false },
+        { id: 'roblox', name: 'Roblox', pkg: 'com.roblox.client', autoProfile: false }
+      ];
+
+      const FORBIDDEN_PATTERNS = [/rm\s+-rf/i, /mkfs/i, /dd\s+if=/i, /reboot\s+bootloader/i, /format\s+data/i];
+
+      let state = loadState();
+      let toastTimer = null;
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.modules) && Array.isArray(parsed.games)) {
+              return parsed;
+            }
+          }
+        } catch (e) {}
+        return {
+          tab: 'beranda',
+          shizukuConnected: true,
+          preset: 'harian',
+          tempC: 36,
+          filter: 'all',
+          modules: JSON.parse(JSON.stringify(DEFAULT_MODULES)),
+          games: JSON.parse(JSON.stringify(DEFAULT_GAMES)),
+          logs: [
+            { ts: nowTime(), level: 'INFO', msg: 'ModBoost siap. Simulasi layanan Shizuku aktif.' },
+            { ts: nowTime(), level: 'INFO', msg: 'Pilih preset atau aktifkan modul untuk melihat perintah shell.' }
+          ]
+        };
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+      }
+
+      function nowTime() {
+        const d = new Date();
+        return d.toTimeString().slice(0, 8);
+      }
+
+      function addLog(level, msg) {
+        state.logs.unshift({ ts: nowTime(), level, msg });
+        if (state.logs.length > 80) state.logs.pop();
+        saveState();
+        renderLogs();
+      }
+
+      function showToast(text) {
+        const el = document.getElementById('toast');
+        el.textContent = text;
+        el.classList.remove('hidden');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+      }
+
+      function copyText(text, successMsg) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(() => fallbackCopy(text, successMsg));
+        } else {
+          fallbackCopy(text, successMsg);
+        }
+      }
+
+      function fallbackCopy(text, successMsg) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(successMsg);
+        } catch (e) {
+          showToast('Gagal menyalin teks.');
+        }
+        document.body.removeChild(ta);
+      }
+
+      function isCommandSafe(cmd) {
+        return !FORBIDDEN_PATTERNS.some((rx) => rx.test(cmd));
+      }
+
+      function renderAll() {
+        // Sync dynamic theme mode on body (Harian=Hijau, Seimbang=Kuning, Fokus Game=Merah)
+        document.body.setAttribute('data-mode', state.preset || 'harian');
+
+        // Header Shizuku pill
+        const btn = document.getElementById('shizukuToggleBtn');
+        const dot = document.getElementById('shizukuDot');
+        const lbl = document.getElementById('shizukuLabel');
+        if (state.shizukuConnected) {
+          btn.className = 'shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium border transition active:scale-95 bg-emerald-500/15 border-emerald-500/40 text-emerald-300';
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+          lbl.textContent = 'Shizuku Aktif';
+        } else {
+          btn.className = 'shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium border transition active:scale-95 bg-rose-500/15 border-rose-500/40 text-rose-300';
+          dot.className = 'w-2 h-2 rounded-full bg-rose-400';
+          lbl.textContent = 'Terputus';
+        }
+
+        // Tabs visibility
+        ['beranda', 'modul', 'game', 'log'].forEach((t) => {
+          document.getElementById('view-' + t).classList.toggle('hidden', state.tab !== t);
+        });
+        document.querySelectorAll('.nav-btn').forEach((el) => {
+          const active = el.dataset.tab === state.tab;
+          el.className = 'nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition ' +
+            (active ? 'theme-text theme-bg-soft border theme-border' : 'text-slate-400 hover:text-slate-200 border border-transparent');
+        });
+
+        // Dashboard Stats
+        const activeCount = state.modules.filter((m) => m.enabled).length;
+        document.getElementById('statActiveCount').textContent = String(activeCount);
+        document.getElementById('statTotalCount').textContent = '/ ' + state.modules.length;
+        const presetNames = { harian: 'Mode Normal (Hijau)', seimbang: 'Mode Seimbang (Kuning)', game: 'Mode Fokus Game (Merah)', custom: 'Konfigurasi Custom' };
+        const badgeEl = document.getElementById('statPresetBadge');
+        badgeEl.textContent = presetNames[state.preset] || 'Custom';
+        badgeEl.className = 'mt-1 text-[11px] font-semibold theme-text';
+
+        // Temperature
+        document.getElementById('tempSlider').value = String(state.tempC);
+        document.getElementById('tempSliderLabel').textContent = state.tempC + '°C';
+        document.getElementById('statTempValue').textContent = String(state.tempC);
+        const tempStatus = document.getElementById('statTempStatus');
+        const warnBox = document.getElementById('thermalWarningBox');
+        if (state.tempC >= 42) {
+          tempStatus.textContent = 'Panas! Rawat suhu';
+          tempStatus.className = 'mt-1 text-[11px] font-medium text-amber-400';
+          warnBox.classList.remove('hidden');
+        } else if (state.tempC >= 39) {
+          tempStatus.textContent = 'Hangat';
+          tempStatus.className = 'mt-1 text-[11px] font-medium text-cyan-300';
+          warnBox.classList.add('hidden');
+        } else {
+          tempStatus.textContent = 'Aman & stabil';
+          tempStatus.className = 'mt-1 text-[11px] font-medium text-emerald-400';
+          warnBox.classList.add('hidden');
+        }
+
+        // Preset buttons with dedicated Green / Yellow / Red colors
+        const presetColorMap = {
+          harian: 'bg-emerald-500/15 border-emerald-500/60 text-emerald-300 shadow-sm shadow-emerald-500/20',
+          seimbang: 'bg-amber-500/15 border-amber-500/60 text-amber-300 shadow-sm shadow-amber-500/20',
+          game: 'bg-red-500/15 border-red-500/60 text-red-300 shadow-sm shadow-red-500/25'
+        };
+        document.querySelectorAll('.preset-btn').forEach((b) => {
+          const p = b.dataset.preset;
+          const active = p === state.preset;
+          b.className = 'preset-btn rounded-xl border p-2.5 text-center transition active:scale-95 ' +
+            (active
+              ? presetColorMap[p]
+              : 'bg-surface-950 border-slate-800 text-slate-300 hover:border-slate-700');
+        });
+
+        // Filter chips
+        document.querySelectorAll('.filter-chip').forEach((c) => {
+          const active = c.dataset.filter === state.filter;
+          c.className = 'filter-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition ' +
+            (active
+              ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300'
+              : 'bg-surface-900 border-slate-800 text-slate-400 hover:text-slate-200');
+        });
+
+        const primaryGame = state.games.find((g) => g.autoProfile) || state.games[0];
+        const homeGameTitle = document.getElementById('homeGameTitle');
+        if (homeGameTitle) {
+          homeGameTitle.textContent = primaryGame ? primaryGame.name : 'Pilih Game';
+        }
+
+        renderModules();
+        renderGames();
+        renderLogs();
+      }
+
+      function renderModules() {
+        const container = document.getElementById('moduleListContainer');
+        const list = state.modules.filter((m) => state.filter === 'all' || m.category === state.filter);
+        if (list.length === 0) {
+          container.innerHTML = '<div class="rounded-2xl bg-surface-900 border border-slate-800 p-6 text-center text-xs text-slate-400">Belum ada modul di kategori ini.</div>';
+          return;
+        }
+        container.innerHTML = list.map((m) => {
+          const catBadge = m.category === 'game'
+            ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'
+            : (m.category === 'custom' ? 'bg-violet-500/15 text-violet-300 border-violet-500/30' : 'bg-slate-700/40 text-slate-300 border-slate-600/40');
+          return `
+            <div class="rog-card bg-surface-900 border ${m.enabled ? 'theme-border' : 'border-slate-800'} p-3.5 transition">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <h3 class="text-sm font-semibold text-white truncate">${escapeHtml(m.name)}</h3>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded border ${catBadge}">${escapeHtml(m.category)}</span>
+                    <span class="text-[10px] text-slate-400">${escapeHtml(m.version)}</span>
+                  </div>
+                  <p class="mt-1 text-xs text-slate-400 leading-relaxed">${escapeHtml(m.desc)}</p>
+                  <p class="mt-2 font-mono text-[10px] text-emerald-300/90 bg-surface-950 border border-slate-800 rounded-lg px-2 py-1 break-all">${escapeHtml(m.applyCmd)}</p>
+                </div>
+                <button type="button" data-toggle-module="${escapeHtml(m.id)}" aria-label="Toggle ${escapeHtml(m.name)}"
+                  class="shrink-0 w-11 h-6 rounded-full p-0.5 transition ${m.enabled ? 'theme-solid' : 'bg-slate-700'}">
+                  <div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${m.enabled ? 'translate-x-5' : 'translate-x-0'}"></div>
+                </button>
+              </div>
+              ${m.category === 'custom' ? `
+                <div class="mt-2.5 flex justify-end">
+                  <button type="button" data-delete-module="${escapeHtml(m.id)}" class="text-[11px] text-rose-400 hover:text-rose-300">Hapus modul</button>
+                </div>` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderGames() {
+        const container = document.getElementById('gameListContainer');
+        if (state.games.length === 0) {
+          container.innerHTML = '<div class="rounded-2xl bg-surface-900 border border-slate-800 p-6 text-center text-xs text-slate-400">Belum ada game ditambahkan.</div>';
+          return;
+        }
+        container.innerHTML = state.games.map((g) => `
+          <div class="rounded-2xl bg-surface-900 border border-slate-800 p-3.5 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <h3 class="text-sm font-semibold text-white truncate">${escapeHtml(g.name)}</h3>
+              <p class="text-[11px] font-mono text-slate-400 truncate">${escapeHtml(g.pkg)}</p>
+              <button type="button" data-toggle-auto-game="${escapeHtml(g.id)}" class="mt-1.5 text-[11px] font-medium ${g.autoProfile ? 'text-emerald-400' : 'text-slate-400'}">
+                Auto-profil: ${g.autoProfile ? 'Aktif' : 'Nonaktif'}
+              </button>
+            </div>
+            <button type="button" data-launch-game="${escapeHtml(g.id)}"
+              class="shrink-0 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold px-3.5 py-2 transition active:scale-95 shadow-md shadow-emerald-500/15">
+              Mainkan
+            </button>
+          </div>
+        `).join('');
+      }
+
+      function renderLogs() {
+        const container = document.getElementById('logContainer');
+        if (state.logs.length === 0) {
+          container.innerHTML = '<p class="text-slate-500">Log kosong.</p>';
+          return;
+        }
+        container.innerHTML = state.logs.map((item) => {
+          const color = item.level === 'OK'
+            ? 'text-emerald-400'
+            : (item.level === 'ROLLBACK' ? 'text-amber-400' : (item.level === 'BLOCK' ? 'text-rose-400' : 'text-cyan-300'));
+          return `<div><span class="text-slate-500">[${escapeHtml(item.ts)}]</span> <span class="${color} font-semibold">[${escapeHtml(item.level)}]</span> <span class="text-slate-200 break-all">${escapeHtml(item.msg)}</span></div>`;
+        }).join('');
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function ensureShellConnected() {
+        if (!state.shizukuConnected) {
+          showToast('Aktifkan Shizuku terlebih dahulu di pojok kanan atas.');
+          addLog('BLOCK', 'Gagal eksekusi: layanan Shizuku terputus.');
+          return false;
+        }
+        return true;
+      }
+
+      function applyPreset(presetName) {
+        if (!ensureShellConnected()) return;
+        state.preset = presetName;
+        if (presetName === 'harian') {
+          state.modules.forEach((m) => { m.enabled = false; });
+          addLog('ROLLBACK', 'Preset Harian aktif — semua modul performa dimatikan.');
+          showToast('Mode Harian aktif.');
+        } else if (presetName === 'seimbang') {
+          state.modules.forEach((m) => {
+            m.enabled = (m.id === 'anim-0x' || m.id === 'trim-cache');
+          });
+          addLog('OK', 'Preset Seimbang aktif — animasi 0x & bersih cache diterapkan.');
+          showToast('Mode Seimbang aktif.');
+        } else if (presetName === 'game') {
+          state.modules.forEach((m) => {
+            m.enabled = (m.category === 'game' || m.id === 'anim-0x' || m.id === 'trim-cache');
+          });
+          addLog('OK', 'Preset Fokus Game aktif — profil game, animasi 0x, dan kill-all diterapkan.');
+          showToast('Mode Fokus Game aktif.');
+        }
+        saveState();
+        renderAll();
+      }
+
+      function buildBreventScript() {
+        const active = state.modules.filter((m) => m.enabled);
+        const lines = [
+          '#!/system/bin/sh',
+          '# Dibuat otomatis dari ModBoost (Prototipe)',
+          '# Jalankan di Brevent Exec Command: sh /sdcard/Download/modboost_active.sh',
+          '',
+          'echo "Menjalankan ' + active.length + ' modul aktif..."',
+          ''
+        ];
+        if (active.length === 0) {
+          lines.push('echo "Belum ada modul aktif. Mengembalikan animasi normal..."');
+          lines.push('settings put global window_animation_scale 1');
+          lines.push('settings put global transition_animation_scale 1');
+          lines.push('settings put global animator_duration_scale 1');
+        } else {
+          const sampleGame = (state.games.find((g) => g.autoProfile) || state.games[0] || { pkg: 'com.mobile.legends' }).pkg;
+          active.forEach((m) => {
+            lines.push('# Modul: ' + m.name);
+            lines.push(m.applyCmd.replace(/<paket_game>/g, sampleGame) + ' 2>/dev/null || echo "Lewati: ' + m.name + '"');
+            lines.push('');
+          });
+        }
+        lines.push('echo "Selesai!"');
+        return lines.join('\n');
+      }
+
+      // Event Listeners
+      let launchTimer = null;
+      let activeLaunchGame = null;
+
+      function startGameSpaceLaunch(game) {
+        if (!ensureShellConnected()) return;
+        activeLaunchGame = game;
+        state.preset = 'game';
+        state.modules.forEach((m) => {
+          m.enabled = (m.category === 'game' || m.id === 'anim-0x' || m.id === 'trim-cache');
+        });
+        saveState();
+        renderAll();
+
+        const overlay = document.getElementById('gameLaunchOverlay');
+        const bar = document.getElementById('launchProgressBar');
+        const status = document.getElementById('launchStatusText');
+        const note = document.getElementById('launchIntentNote');
+        document.getElementById('launchGameName').textContent = game.name;
+        document.getElementById('launchGamePkg').textContent = game.pkg;
+        document.getElementById('launchModCount').textContent = String(state.modules.filter((m) => m.enabled).length);
+        document.getElementById('launchTempVal').textContent = state.tempC + '°C';
+        note.classList.add('hidden');
+        bar.style.width = '10%';
+        status.textContent = 'Menghubungkan ke layanan Shizuku...';
+        overlay.classList.remove('hidden');
+
+        if (launchTimer) clearInterval(launchTimer);
+        const steps = [
+          { pct: 35, msg: 'Mematikan animasi & bersihkan proses latar...' },
+          { pct: 68, msg: 'Mengaktifkan Game Mode API performance...' },
+          { pct: 92, msg: 'Mempersiapkan peluncuran ' + game.name + '...' },
+          { pct: 100, msg: 'Siap! Mode Game Turbo aktif.' }
+        ];
+        let idx = 0;
+        launchTimer = setInterval(() => {
+          const step = steps[idx];
+          bar.style.width = step.pct + '%';
+          status.textContent = step.msg;
+          idx++;
+          if (idx >= steps.length) {
+            clearInterval(launchTimer);
+            launchTimer = null;
+            note.classList.remove('hidden');
+            addLog('OK', 'Game Space Turbo siap untuk ' + game.name + ' (' + game.pkg + ')');
+            addLog('OK', 'cmd game mode performance ' + game.pkg);
+          }
+        }, 420);
+      }
+
+      document.getElementById('homeQuickLaunchBtn').addEventListener('click', () => {
+        const primaryGame = state.games.find((g) => g.autoProfile) || state.games[0];
+        if (!primaryGame) {
+          state.tab = 'game';
+          renderAll();
+          showToast('Tambahkan game terlebih dahulu.');
+          return;
+        }
+        startGameSpaceLaunch(primaryGame);
+      });
+
+      let sidebarOpen = false;
+      let dndEnabled = false;
+      let targetFps = 90;
+      let ramFreeGb = 4.2;
+      let dragState = null;
+
+      const gameSidebar = document.getElementById('gameSidebar');
+      const edgeSwipeZone = document.getElementById('edgeSwipeZone');
+      const floatingLayer = document.getElementById('floatingLayer');
+
+      function setSidebarOpen(open) {
+        sidebarOpen = open;
+        if (open) {
+          gameSidebar.classList.remove('-translate-x-full');
+          gameSidebar.classList.add('translate-x-0');
+          document.getElementById('sidebarTempVal').textContent = state.tempC + '°C';
+          document.getElementById('sidebarRamVal').textContent = ramFreeGb.toFixed(1) + ' GB';
+          document.getElementById('sidebarFpsVal').textContent = targetFps + ' FPS';
+        } else {
+          gameSidebar.classList.add('-translate-x-full');
+          gameSidebar.classList.remove('translate-x-0');
+        }
+      }
+
+      document.getElementById('openSidebarInlineBtn').addEventListener('click', () => setSidebarOpen(true));
+      document.getElementById('closeSidebarBtn').addEventListener('click', () => setSidebarOpen(false));
+      edgeSwipeZone.addEventListener('click', () => setSidebarOpen(true));
+
+      // Swipe-from-left-edge gesture support (touch & mouse drag)
+      let touchStartX = null;
+      const overlayEl = document.getElementById('gameLaunchOverlay');
+      overlayEl.addEventListener('touchstart', (e) => {
+        if (!e.touches || !e.touches[0]) return;
+        const x = e.touches[0].clientX;
+        if (x < 40 || sidebarOpen) touchStartX = x;
+        else touchStartX = null;
+      }, { passive: true });
+      overlayEl.addEventListener('touchend', (e) => {
+        if (touchStartX === null || !e.changedTouches || !e.changedTouches[0]) return;
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        if (!sidebarOpen && dx > 45) setSidebarOpen(true);
+        else if (sidebarOpen && dx < -45) setSidebarOpen(false);
+        touchStartX = null;
+      }, { passive: true });
+
+      // FPS selector in sidebar
+      document.querySelectorAll('.fps-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          targetFps = Number(btn.dataset.fpsChoice);
+          document.getElementById('sidebarFpsVal').textContent = targetFps + ' FPS';
+          document.querySelectorAll('.fps-btn').forEach((b) => {
+            const active = Number(b.dataset.fpsChoice) === targetFps;
+            b.className = 'fps-btn rounded-lg border py-1.5 text-xs font-semibold transition ' +
+              (active ? 'theme-border theme-bg-soft theme-text' : 'border-slate-700 bg-surface-900 text-slate-300');
+          });
+          const hudFps = document.getElementById('floatHudFps');
+          if (hudFps) hudFps.textContent = targetFps + ' FPS';
+          addLog('OK', 'Target FPS simulasi diatur ke ' + targetFps + ' FPS.');
+          showToast('Target FPS: ' + targetFps);
+        });
+      });
+
+      document.getElementById('sidebarDndBtn').addEventListener('click', (e) => {
+        dndEnabled = !dndEnabled;
+        e.currentTarget.textContent = dndEnabled ? 'DND: Aktif' : 'DND: Mati';
+        e.currentTarget.className = 'rounded-xl border p-2 text-[11px] font-medium transition ' +
+          (dndEnabled ? 'theme-border theme-bg-soft theme-text' : 'border-slate-700 bg-surface-900 text-slate-200');
+        addLog('OK', dndEnabled ? 'settings put global zen_mode 1 (Jangan Ganggu aktif)' : 'settings put global zen_mode 0 (Jangan Ganggu mati)');
+        showToast(dndEnabled ? 'Mode Jangan Ganggu aktif.' : 'Mode Jangan Ganggu dimatikan.');
+      });
+
+      document.getElementById('sidebarBoostRamBtn').addEventListener('click', () => {
+        ramFreeGb = Math.min(6.4, ramFreeGb + 0.6);
+        document.getElementById('sidebarRamVal').textContent = ramFreeGb.toFixed(1) + ' GB';
+        addLog('OK', 'am kill-all -> pembersihan proses latar dijalankan.');
+        showToast('Proses latar dibersihkan.');
+      });
+
+      function openFloatingWindow(kind) {
+        const id = 'float-win-' + kind;
+        const existing = document.getElementById(id);
+        if (existing) {
+          existing.remove();
+        }
+        const configs = {
+          hud: {
+            title: 'Mini HUD',
+            w: 'w-44',
+            top: 20, left: 16,
+            body: `<div class="flex items-center justify-between text-xs">
+                     <div><p class="text-[10px] text-slate-400">FPS</p><p id="floatHudFps" class="font-bold theme-text">${targetFps} FPS</p></div>
+                     <div><p class="text-[10px] text-slate-400">Suhu</p><p class="font-bold text-white">${state.tempC}°C</p></div>
+                     <div><p class="text-[10px] text-slate-400">RAM</p><p class="font-bold text-cyan-300">${ramFreeGb.toFixed(1)}G</p></div>
+                   </div>`
+          },
+          notes: {
+            title: 'Catatan Taktik',
+            w: 'w-60',
+            top: 72, left: 24,
+            body: `<textarea rows="3" placeholder="Tulis catatan atau combo singkat..." class="w-full rounded-lg bg-surface-950 border border-slate-700 p-2 text-[11px] text-white focus:outline-none focus:border-slate-500"></textarea>`
+          },
+          chat: {
+            title: 'Chat Mini (Simulasi)',
+            w: 'w-60',
+            top: 120, left: 32,
+            body: `<div class="space-y-1.5 text-[11px]">
+                     <div class="rounded-lg bg-surface-950 border border-slate-800 px-2.5 py-1.5 text-slate-300"><strong class="text-white">Tim:</strong> Gas push bareng di mid!</div>
+                     <input type="text" placeholder="Balas cepat (simulasi)..." class="w-full rounded-lg bg-surface-950 border border-slate-700 px-2.5 py-1.5 text-[11px] text-white focus:outline-none focus:border-slate-500" />
+                   </div>`
+          },
+          browser: {
+            title: 'Panduan Mini',
+            w: 'w-64',
+            top: 90, left: 20,
+            body: `<div class="space-y-1.5 text-[11px] text-slate-300 leading-relaxed">
+                     <p><strong class="text-white">Tips stabilitas FPS:</strong></p>
+                     <p>• Jaga suhu di bawah 41°C</p>
+                     <p>• Hindari bermain sambil mengecas</p>
+                     <p>• Gunakan DND agar tidak drop</p>
+                   </div>`
+          }
+        };
+        const cfg = configs[kind];
+        if (!cfg) return;
+
+        const win = document.createElement('div');
+        win.id = id;
+        win.className = `pointer-events-auto fixed ${cfg.w} rounded-2xl bg-[#0b0f17]/95 backdrop-blur-md border theme-border shadow-2xl overflow-hidden`;
+        win.style.top = cfg.top + 'px';
+        win.style.left = cfg.left + 'px';
+        win.innerHTML = `
+          <div data-drag-handle class="cursor-move px-3 py-1.5 bg-surface-900 border-b border-slate-800 flex items-center justify-between gap-2">
+            <span class="text-[11px] font-bold text-white truncate">${cfg.title}</span>
+            <button type="button" data-close-float="${id}" class="text-slate-400 hover:text-white text-xs px-1">×</button>
+          </div>
+          <div class="p-2.5">${cfg.body}</div>
+        `;
+        floatingLayer.appendChild(win);
+
+        win.querySelector('[data-close-float]').addEventListener('click', () => win.remove());
+        const handle = win.querySelector('[data-drag-handle]');
+        const startDrag = (clientX, clientY) => {
+          const rect = win.getBoundingClientRect();
+          dragState = { win, offsetX: clientX - rect.left, offsetY: clientY - rect.top };
+        };
+        handle.addEventListener('mousedown', (e) => { startDrag(e.clientX, e.clientY); });
+        handle.addEventListener('touchstart', (e) => {
+          if (e.touches && e.touches[0]) startDrag(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: true });
+
+        setSidebarOpen(false);
+        addLog('INFO', 'Jendela mengambang dibuka: ' + cfg.title);
+      }
+
+      document.addEventListener('mousemove', (e) => {
+        if (!dragState) return;
+        dragState.win.style.left = Math.max(8, Math.min(window.innerWidth - 100, e.clientX - dragState.offsetX)) + 'px';
+        dragState.win.style.top = Math.max(8, Math.min(window.innerHeight - 60, e.clientY - dragState.offsetY)) + 'px';
+      });
+      document.addEventListener('touchmove', (e) => {
+        if (!dragState || !e.touches || !e.touches[0]) return;
+        dragState.win.style.left = Math.max(8, Math.min(window.innerWidth - 100, e.touches[0].clientX - dragState.offsetX)) + 'px';
+        dragState.win.style.top = Math.max(8, Math.min(window.innerHeight - 60, e.touches[0].clientY - dragState.offsetY)) + 'px';
+      }, { passive: true });
+      document.addEventListener('mouseup', () => { dragState = null; });
+      document.addEventListener('touchend', () => { dragState = null; });
+
+      document.querySelectorAll('[data-open-float]').forEach((btn) => {
+        btn.addEventListener('click', () => openFloatingWindow(btn.dataset.openFloat));
+      });
+
+      document.getElementById('closeLaunchOverlayBtn').addEventListener('click', () => {
+        if (launchTimer) { clearInterval(launchTimer); launchTimer = null; }
+        setSidebarOpen(false);
+        floatingLayer.innerHTML = '';
+        setSidebarOpen(false);
+        floatingLayer.innerHTML = '';
+        document.getElementById('gameLaunchOverlay').classList.add('hidden');
+      });
+
+      document.getElementById('launchReturnNormalBtn').addEventListener('click', () => {
+        if (launchTimer) { clearInterval(launchTimer); launchTimer = null; }
+        state.modules.forEach((m) => { m.enabled = false; });
+        state.preset = 'harian';
+        addLog('ROLLBACK', 'Sesi game selesai' + (activeLaunchGame ? ' (' + activeLaunchGame.name + ')' : '') + ' -> kembali ke Mode Harian.');
+        showToast('Sesi selesai. HP kembali normal.');
+        document.getElementById('gameLaunchOverlay').classList.add('hidden');
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('shizukuToggleBtn').addEventListener('click', () => {
+        state.shizukuConnected = !state.shizukuConnected;
+        addLog(state.shizukuConnected ? 'OK' : 'INFO', state.shizukuConnected ? 'Koneksi simulasi Shizuku terhubung (UID 2000).' : 'Koneksi simulasi Shizuku diputus.');
+        saveState();
+        renderAll();
+      });
+
+      document.querySelectorAll('.nav-btn').forEach((el) => {
+        el.addEventListener('click', () => {
+          state.tab = el.dataset.tab;
+          saveState();
+          renderAll();
+        });
+      });
+
+      document.querySelectorAll('.preset-btn').forEach((el) => {
+        el.addEventListener('click', () => applyPreset(el.dataset.preset));
+      });
+
+      document.getElementById('tempSlider').addEventListener('input', (e) => {
+        state.tempC = Number(e.target.value);
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('rollbackAllBtn').addEventListener('click', () => {
+        if (!ensureShellConnected()) return;
+        state.modules.forEach((m) => { m.enabled = false; });
+        state.preset = 'harian';
+        addLog('ROLLBACK', 'Semua modul dikembalikan ke normal (revert.sh dijalankan).');
+        showToast('Semua pengaturan kembali normal.');
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('exportScriptBtn').addEventListener('click', () => {
+        document.getElementById('exportScriptPreview').textContent = buildBreventScript();
+        document.getElementById('exportModal').classList.remove('hidden');
+      });
+
+      document.getElementById('copyExportBtn').addEventListener('click', () => {
+        copyText(document.getElementById('exportScriptPreview').textContent, 'Script Brevent disalin.');
+      });
+
+      document.getElementById('downloadExportBtn').addEventListener('click', () => {
+        const blob = new Blob([document.getElementById('exportScriptPreview').textContent], { type: 'text/x-sh' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'modboost_active.sh';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('File modboost_active.sh diunduh.');
+      });
+
+      document.querySelectorAll('.filter-chip').forEach((el) => {
+        el.addEventListener('click', () => {
+          state.filter = el.dataset.filter;
+          saveState();
+          renderAll();
+        });
+      });
+
+      document.getElementById('moduleListContainer').addEventListener('click', (e) => {
+        const toggleBtn = e.target.closest('[data-toggle-module]');
+        if (toggleBtn) {
+          if (!ensureShellConnected()) return;
+          const id = toggleBtn.dataset.toggleModule;
+          const mod = state.modules.find((m) => m.id === id);
+          if (!mod) return;
+          mod.enabled = !mod.enabled;
+          state.preset = 'custom';
+          if (mod.enabled) {
+            addLog('OK', mod.name + ' aktif -> ' + mod.applyCmd);
+            showToast(mod.name + ' diaktifkan.');
+          } else {
+            addLog('ROLLBACK', mod.name + ' dimatikan' + (mod.revertCmd ? ' -> ' + mod.revertCmd : ''));
+            showToast(mod.name + ' dinonaktifkan.');
+          }
+          saveState();
+          renderAll();
+          return;
+        }
+        const delBtn = e.target.closest('[data-delete-module]');
+        if (delBtn) {
+          const id = delBtn.dataset.deleteModule;
+          const mod = state.modules.find((m) => m.id === id);
+          state.modules = state.modules.filter((m) => m.id !== id);
+          addLog('INFO', 'Modul custom dihapus: ' + (mod ? mod.name : id));
+          showToast('Modul custom dihapus.');
+          saveState();
+          renderAll();
+        }
+      });
+
+      document.getElementById('gameListContainer').addEventListener('click', (e) => {
+        const autoBtn = e.target.closest('[data-toggle-auto-game]');
+        if (autoBtn) {
+          const g = state.games.find((x) => x.id === autoBtn.dataset.toggleAutoGame);
+          if (!g) return;
+          g.autoProfile = !g.autoProfile;
+          addLog('INFO', 'Auto-profil ' + g.name + ': ' + (g.autoProfile ? 'Aktif' : 'Nonaktif'));
+          saveState();
+          renderGames();
+          return;
+        }
+        const launchBtn = e.target.closest('[data-launch-game]');
+        if (launchBtn) {
+          const g = state.games.find((x) => x.id === launchBtn.dataset.launchGame);
+          if (!g) return;
+          startGameSpaceLaunch(g);
+        }
+      });
+
+      function installModuleFromText(fileName, rawText) {
+        const lower = fileName.toLowerCase();
+        let mod = null;
+
+        if (lower.endsWith('.json')) {
+          let parsed;
+          try {
+            parsed = JSON.parse(rawText);
+          } catch (err) {
+            addLog('BLOCK', 'Format JSON tidak valid pada file: ' + fileName);
+            showToast('File JSON rusak atau format tidak valid.');
+            return;
+          }
+          const name = String(parsed.name || parsed.nama || '').trim();
+          const desc = String(parsed.desc || parsed.description || parsed.deskripsi || 'Modul diimpor dari file ' + fileName).trim();
+          const applyCmd = String(parsed.applyCmd || parsed.apply || parsed.command || '').trim();
+          const revertCmd = String(parsed.revertCmd || parsed.revert || '').trim();
+          const version = String(parsed.version || 'v1.0').trim();
+          const category = ['sistem', 'game', 'custom'].includes(parsed.category) ? parsed.category : 'custom';
+
+          if (!name || !applyCmd) {
+            addLog('BLOCK', 'File JSON kurang field wajib (name / applyCmd): ' + fileName);
+            showToast('JSON wajib punya field "name" dan "applyCmd".');
+            return;
+          }
+          if (!isCommandSafe(applyCmd) || (revertCmd && !isCommandSafe(revertCmd))) {
+            addLog('BLOCK', 'File modul ditolak oleh pemeriksa keamanan: ' + fileName);
+            showToast('Perintah berisiko terdeteksi dan ditolak.');
+            return;
+          }
+          mod = { id: 'file-' + Date.now(), name, category, version, desc, applyCmd, revertCmd, safe: true, enabled: false };
+        } else {
+          // .sh or .txt script
+          const lines = rawText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+          let name = fileName.replace(/\.(sh|txt)$/i, '').replace(/[_-]+/g, ' ');
+          let desc = 'Modul script diinstal dari file ' + fileName;
+          const cmdLines = [];
+          lines.forEach((line) => {
+            if (line.startsWith('#')) {
+              const lowerLine = line.toLowerCase();
+              if (lowerLine.startsWith('# nama:') || lowerLine.startsWith('# name:')) {
+                name = line.slice(line.indexOf(':') + 1).trim() || name;
+              } else if (lowerLine.startsWith('# deskripsi:') || lowerLine.startsWith('# desc:')) {
+                desc = line.slice(line.indexOf(':') + 1).trim() || desc;
+              }
+            } else {
+              cmdLines.push(line);
+            }
+          });
+          const applyCmd = cmdLines.join(' && ');
+          if (!applyCmd) {
+            addLog('BLOCK', 'Tidak ada perintah shell di dalam file: ' + fileName);
+            showToast('File script tidak berisi perintah yang bisa dijalankan.');
+            return;
+          }
+          if (!isCommandSafe(applyCmd)) {
+            addLog('BLOCK', 'File script ditolak oleh pemeriksa keamanan: ' + fileName);
+            showToast('Perintah berisiko terdeteksi dan ditolak.');
+            return;
+          }
+          mod = { id: 'file-' + Date.now(), name, category: 'custom', version: 'v1.0', desc, applyCmd, revertCmd: '', safe: true, enabled: false };
+        }
+
+        state.modules.unshift(mod);
+        state.filter = 'all';
+        addLog('OK', 'Modul diinstal dari file ' + fileName + ' -> ' + mod.name);
+        showToast('Modul "' + mod.name + '" berhasil diinstal.');
+        document.getElementById('addModuleModal').classList.add('hidden');
+        saveState();
+        renderAll();
+      }
+
+      document.getElementById('installModuleFileBtn').addEventListener('click', () => {
+        document.getElementById('moduleFileInput').click();
+      });
+
+      document.getElementById('modalPickFileBtn').addEventListener('click', () => {
+        document.getElementById('moduleFileInput').click();
+      });
+
+      document.getElementById('moduleFileInput').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          installModuleFromText(file.name, String(reader.result || ''));
+        };
+        reader.onerror = () => {
+          showToast('Gagal membaca file modul.');
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('downloadTemplateJsonBtn').addEventListener('click', () => {
+        const sample = {
+          name: 'Mode Fokus Notifikasi',
+          version: 'v1.0',
+          category: 'game',
+          desc: 'Mengaktifkan mode jangan ganggu (DND) saat main game.',
+          applyCmd: 'settings put global zen_mode 1',
+          revertCmd: 'settings put global zen_mode 0'
+        };
+        const blob = new Blob([JSON.stringify(sample, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'contoh_modul_modboost.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        addLog('INFO', 'Contoh file modul contoh_modul_modboost.json diunduh.');
+        showToast('Contoh file .json berhasil diunduh.');
+      });
+
+      document.getElementById('openAddModuleModalBtn').addEventListener('click', () => {
+        document.getElementById('addModuleModal').classList.remove('hidden');
+      });
+
+      document.getElementById('openAddGameModalBtn').addEventListener('click', () => {
+        document.getElementById('addGameModal').classList.remove('hidden');
+      });
+
+      document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.getElementById(btn.dataset.closeModal).classList.add('hidden');
+        });
+      });
+
+      document.getElementById('addModuleForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('modName').value.trim();
+        const desc = document.getElementById('modDesc').value.trim();
+        const applyCmd = document.getElementById('modApply').value.trim();
+        const revertCmd = document.getElementById('modRevert').value.trim();
+
+        if (!isCommandSafe(applyCmd) || (revertCmd && !isCommandSafe(revertCmd))) {
+          addLog('BLOCK', 'Modul ditolak oleh pemeriksa keamanan: ' + name);
+          showToast('Perintah terdeteksi berisiko dan ditolak.');
+          return;
+        }
+
+        state.modules.push({
+          id: 'custom-' + Date.now(),
+          name,
+          category: 'custom',
+          version: 'v1.0',
+          desc,
+          applyCmd,
+          revertCmd,
+          safe: true,
+          enabled: false
+        });
+        addLog('INFO', 'Modul custom dipasang: ' + name);
+        showToast('Modul berhasil ditambahkan.');
+        e.target.reset();
+        document.getElementById('addModuleModal').classList.add('hidden');
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('addGameForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('gameName').value.trim();
+        const pkg = document.getElementById('gamePkg').value.trim();
+        state.games.push({ id: 'g-' + Date.now(), name, pkg, autoProfile: true });
+        addLog('INFO', 'Profil game ditambahkan: ' + name + ' (' + pkg + ')');
+        showToast('Profil game disimpan.');
+        e.target.reset();
+        document.getElementById('addGameModal').classList.add('hidden');
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('copyLogBtn').addEventListener('click', () => {
+        const text = state.logs.map((l) => `[${l.ts}] [${l.level}] ${l.msg}`).join('\n');
+        copyText(text, 'Log eksekusi disalin.');
+      });
+
+      document.getElementById('clearLogBtn').addEventListener('click', () => {
+        state.logs = [];
+        saveState();
+        renderLogs();
+        showToast('Log dibersihkan.');
+      });
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
