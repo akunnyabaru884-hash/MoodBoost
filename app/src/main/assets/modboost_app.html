@@ -487,7 +487,7 @@
           </div>
           <div class="rog-card bg-surface-900 border border-slate-800 p-2.5">
             <p class="text-[10px] text-slate-400">Baterai</p>
-            <p class="text-base font-bold text-emerald-400 mt-0.5">82%</p>
+            <p id="sidebarBatteryVal" class="text-base font-bold text-emerald-400 mt-0.5">82%</p>
           </div>
         </div>
 
@@ -700,6 +700,48 @@
 
       let state = loadState();
       let toastTimer = null;
+      const isNativeAndroid = typeof window.AndroidBridge !== 'undefined';
+      let realBatteryPct = 82;
+
+      function execNativeCmd(cmd, label) {
+        if (!isNativeAndroid) return null;
+        try {
+          const res = String(window.AndroidBridge.runShellCommand(cmd) || '');
+          if (res.startsWith('OK:')) {
+            addLog('OK', label + ' -> ' + res.slice(3));
+            return true;
+          } else if (res.startsWith('BLOCK:')) {
+            addLog('BLOCK', label + ' -> ' + res.slice(6));
+            return false;
+          } else {
+            addLog('INFO', label + ' -> ' + res.replace(/^ERR:/, ''));
+            return false;
+          }
+        } catch (err) {
+          addLog('INFO', 'Bridge error: ' + err.message);
+          return false;
+        }
+      }
+
+      window.onShizukuStatus = function (granted) {
+        state.shizukuConnected = Boolean(granted);
+        addLog(granted ? 'OK' : 'INFO', granted ? 'Izin Shizuku aktif di perangkat!' : 'Izin Shizuku belum diberikan.');
+        saveState();
+        renderAll();
+      };
+
+      function refreshNativeSensors() {
+        if (!isNativeAndroid) return;
+        try {
+          state.shizukuConnected = Boolean(window.AndroidBridge.isShizukuAvailable());
+          const t = Number(window.AndroidBridge.getBatteryTempC());
+          if (!Number.isNaN(t) && t > 0) state.tempC = Math.round(t);
+          const bp = Number(window.AndroidBridge.getBatteryPercent());
+          if (!Number.isNaN(bp) && bp >= 0) realBatteryPct = bp;
+          const bEl = document.getElementById('sidebarBatteryVal');
+          if (bEl) bEl.textContent = realBatteryPct + '%';
+        } catch (e) {}
+      }
 
       function loadState() {
         try {
@@ -1056,8 +1098,16 @@
             clearInterval(launchTimer);
             launchTimer = null;
             note.classList.remove('hidden');
-            addLog('OK', 'Game Space Turbo siap untuk ' + game.name + ' (' + game.pkg + ')');
-            addLog('OK', 'cmd game mode performance ' + game.pkg);
+            if (isNativeAndroid) {
+              execNativeCmd('settings put global window_animation_scale 0 && settings put global transition_animation_scale 0 && settings put global animator_duration_scale 0', 'Animasi 0x');
+              execNativeCmd('am kill-all', 'Bersih Proses Latar');
+              execNativeCmd('cmd game mode performance ' + game.pkg, 'Game Mode API');
+              try { window.AndroidBridge.startGameOverlay(); } catch (e) {}
+              try { window.AndroidBridge.launchGame(game.pkg); } catch (e) {}
+            } else {
+              addLog('OK', 'Game Space Turbo siap untuk ' + game.name + ' (' + game.pkg + ')');
+              addLog('OK', 'cmd game mode performance ' + game.pkg);
+            }
           }
         }, 420);
       }
@@ -1257,6 +1307,11 @@
         if (launchTimer) { clearInterval(launchTimer); launchTimer = null; }
         state.modules.forEach((m) => { m.enabled = false; });
         state.preset = 'harian';
+        if (isNativeAndroid) {
+          try { window.AndroidBridge.stopGameOverlay(); } catch (e) {}
+          execNativeCmd('settings put global window_animation_scale 1 && settings put global transition_animation_scale 1 && settings put global animator_duration_scale 1', 'Animasi Normal');
+          if (activeLaunchGame) execNativeCmd('cmd game mode standard ' + activeLaunchGame.pkg, 'Game Mode Standard');
+        }
         addLog('ROLLBACK', 'Sesi game selesai' + (activeLaunchGame ? ' (' + activeLaunchGame.name + ')' : '') + ' -> kembali ke Mode Harian.');
         showToast('Sesi selesai. HP kembali normal.');
         document.getElementById('gameLaunchOverlay').classList.add('hidden');
@@ -1265,6 +1320,12 @@
       });
 
       document.getElementById('shizukuToggleBtn').addEventListener('click', () => {
+        if (isNativeAndroid) {
+          window.AndroidBridge.requestShizukuPermission();
+          refreshNativeSensors();
+          renderAll();
+          return;
+        }
         state.shizukuConnected = !state.shizukuConnected;
         addLog(state.shizukuConnected ? 'OK' : 'INFO', state.shizukuConnected ? 'Koneksi simulasi Shizuku terhubung (UID 2000).' : 'Koneksi simulasi Shizuku diputus.');
         saveState();
@@ -1339,10 +1400,20 @@
           mod.enabled = !mod.enabled;
           state.preset = 'custom';
           if (mod.enabled) {
-            addLog('OK', mod.name + ' aktif -> ' + mod.applyCmd);
+            if (isNativeAndroid) {
+              const sampleGame = (state.games.find((g) => g.autoProfile) || state.games[0] || { pkg: 'com.mobile.legends' }).pkg;
+              execNativeCmd(mod.applyCmd.replace(/<paket_game>/g, sampleGame), mod.name);
+            } else {
+              addLog('OK', mod.name + ' aktif -> ' + mod.applyCmd);
+            }
             showToast(mod.name + ' diaktifkan.');
           } else {
-            addLog('ROLLBACK', mod.name + ' dimatikan' + (mod.revertCmd ? ' -> ' + mod.revertCmd : ''));
+            if (isNativeAndroid && mod.revertCmd) {
+              const sampleGame = (state.games.find((g) => g.autoProfile) || state.games[0] || { pkg: 'com.mobile.legends' }).pkg;
+              execNativeCmd(mod.revertCmd.replace(/<paket_game>/g, sampleGame), 'Revert ' + mod.name);
+            } else {
+              addLog('ROLLBACK', mod.name + ' dimatikan' + (mod.revertCmd ? ' -> ' + mod.revertCmd : ''));
+            }
             showToast(mod.name + ' dinonaktifkan.');
           }
           saveState();
@@ -1567,6 +1638,10 @@
         showToast('Log dibersihkan.');
       });
 
+      if (isNativeAndroid) {
+        refreshNativeSensors();
+        setInterval(() => { refreshNativeSensors(); renderAll(); }, 5000);
+      }
       renderAll();
     })();
   </script>

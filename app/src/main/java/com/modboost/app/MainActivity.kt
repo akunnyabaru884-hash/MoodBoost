@@ -2,8 +2,10 @@ package com.modboost.app
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -16,6 +18,8 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import rikka.shizuku.Shizuku
+import java.io.BufferedReader
+import java.io.InputStreamReader
 
 class MainActivity : AppCompatActivity() {
 
@@ -31,9 +35,27 @@ class MainActivity : AppCompatActivity() {
         filePathCallback = null
     }
 
+    private val shizukuPermissionListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
+        if (requestCode == 1001) {
+            val granted = grantResult == PackageManager.PERMISSION_GRANTED
+            runOnUiThread {
+                webView.evaluateJavascript("window.onShizukuStatus && window.onShizukuStatus($granted);", null)
+                Toast.makeText(
+                    this,
+                    if (granted) "Shizuku terhubung!" else "Izin Shizuku ditolak.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        try {
+            Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
+        } catch (_: Throwable) {}
 
         webView = WebView(this)
         setContentView(webView)
@@ -67,6 +89,13 @@ class MainActivity : AppCompatActivity() {
         webView.loadUrl("file:///android_asset/modboost_app.html")
     }
 
+    override fun onDestroy() {
+        try {
+            Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener)
+        } catch (_: Throwable) {}
+        super.onDestroy()
+    }
+
     private fun isShizukuReady(): Boolean {
         return try {
             Shizuku.pingBinder() &&
@@ -76,6 +105,17 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun isSafeCommand(cmd: String): Boolean {
+        val blocked = listOf(
+            Regex("""rm\s+-rf""", RegexOption.IGNORE_CASE),
+            Regex("""mkfs""", RegexOption.IGNORE_CASE),
+            Regex("""dd\s+if=""", RegexOption.IGNORE_CASE),
+            Regex("""format\s+data""", RegexOption.IGNORE_CASE),
+            Regex("""reboot\s+bootloader""", RegexOption.IGNORE_CASE)
+        )
+        return blocked.none { it.containsMatchIn(cmd) }
+    }
+
     inner class ModBoostBridge {
         @JavascriptInterface
         fun isShizukuAvailable(): Boolean = isShizukuReady()
@@ -83,25 +123,96 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun requestShizukuPermission() {
             try {
-                if (Shizuku.pingBinder() && Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+                if (!Shizuku.pingBinder()) {
+                    runOnUiThread {
+                        Toast.makeText(this@MainActivity, "Aplikasi Shizuku belum berjalan.", Toast.LENGTH_SHORT).show()
+                    }
+                    return
+                }
+                if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
                     Shizuku.requestPermission(1001)
+                } else {
+                    runOnUiThread {
+                        webView.evaluateJavascript("window.onShizukuStatus && window.onShizukuStatus(true);", null)
+                    }
                 }
             } catch (_: Throwable) {
                 runOnUiThread {
-                    Toast.makeText(this@MainActivity, "Shizuku belum aktif di perangkat.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, "Shizuku tidak tersedia di perangkat ini.", Toast.LENGTH_SHORT).show()
                 }
             }
         }
 
         @JavascriptInterface
+        fun getBatteryTempC(): Double {
+            return try {
+                val intent = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                val temp = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 360) ?: 360
+                temp / 10.0
+            } catch (_: Throwable) {
+                36.0
+            }
+        }
+
+        @JavascriptInterface
+        fun getBatteryPercent(): Int {
+            return try {
+                val intent = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+                if (level >= 0 && scale > 0) ((level * 100f) / scale).toInt() else -1
+            } catch (_: Throwable) {
+                -1
+            }
+        }
+
+        @JavascriptInterface
+        fun runShellCommand(command: String): String {
+            if (!isSafeCommand(command)) {
+                return "BLOCK:Perintah diblokir oleh pemeriksa keamanan."
+            }
+            if (!isShizukuReady()) {
+                return "ERR:Shizuku belum aktif atau belum diberi izin."
+            }
+            return try {
+                val method = Shizuku::class.java.getDeclaredMethod(
+                    "newProcess",
+                    Array<String>::class.java,
+                    Array<String>::class.java,
+                    String::class.java
+                )
+                method.isAccessible = true
+                val process = method.invoke(null, arrayOf("sh", "-c", command), null, null) as Process
+                val out = BufferedReader(InputStreamReader(process.inputStream)).readText().trim()
+                val err = BufferedReader(InputStreamReader(process.errorStream)).readText().trim()
+                val code = process.waitFor()
+                if (code == 0) {
+                    "OK:${out.ifEmpty { "Selesai" }}"
+                } else {
+                    "ERR:${err.ifEmpty { "Exit code $code" }}"
+                }
+            } catch (e: Throwable) {
+                "ERR:${e.message ?: "Gagal menjalankan perintah"}"
+            }
+        }
+
+        @JavascriptInterface
         fun launchGame(packageName: String): Boolean {
-            val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
-            return if (launchIntent != null) {
-                startActivity(launchIntent)
-                true
-            } else {
+            return try {
+                val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+                if (launchIntent != null) {
+                    launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(launchIntent)
+                    true
+                } else {
+                    runOnUiThread {
+                        Toast.makeText(this@MainActivity, "Game $packageName tidak terpasang di HP.", Toast.LENGTH_SHORT).show()
+                    }
+                    false
+                }
+            } catch (e: Throwable) {
                 runOnUiThread {
-                    Toast.makeText(this@MainActivity, "Game $packageName tidak ditemukan.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, "Gagal membuka game: ${e.message}", Toast.LENGTH_SHORT).show()
                 }
                 false
             }
@@ -116,7 +227,7 @@ class MainActivity : AppCompatActivity() {
                         Uri.parse("package:$packageName")
                     )
                     startActivity(intent)
-                    Toast.makeText(this@MainActivity, "Aktifkan izin 'Display over other apps'.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@MainActivity, "Aktifkan izin 'Display over other apps' untuk Game Sidebar.", Toast.LENGTH_LONG).show()
                 } else {
                     val serviceIntent = Intent(this@MainActivity, OverlayService::class.java)
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
