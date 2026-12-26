@@ -36,9 +36,17 @@ import kotlin.math.abs
 
 class OverlayService : Service() {
 
+    companion object {
+        @Volatile var isAppInForeground: Boolean = false
+        @Volatile var activeInstance: OverlayService? = null
+    }
+
     private var windowManager: WindowManager? = null
     private var edgeHandle: View? = null
     private var edgePill: View? = null
+    private var edgeChevron: TextView? = null
+    private var edgeInnerDrawable: GradientDrawable? = null
+    private var edgeParams: WindowManager.LayoutParams? = null
     private var sidebarView: View? = null
     private val floatingWindows = mutableMapOf<String, View>()
 
@@ -57,6 +65,7 @@ class OverlayService : Service() {
     private var dndOn = false
     private var animZero = true
     private var brightnessLevel = 1
+    private var compactHandle = true
 
     private var timerRunning = false
     private var timerSeconds = 0
@@ -78,8 +87,12 @@ class OverlayService : Service() {
     override fun onCreate() {
         super.onCreate()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        activeInstance = this
+        val prefs = getSharedPreferences("modboost_prefs", MODE_PRIVATE)
+        compactHandle = prefs.getBoolean("compact_handle", true)
         startForegroundNotification()
         createEdgeHandle()
+        syncHandleVisibility()
         handler.post(tickRunnable)
     }
 
@@ -122,6 +135,13 @@ class OverlayService : Service() {
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
+    fun syncHandleVisibility() {
+        handler.post {
+            val shouldHide = isAppInForeground || sidebarView != null
+            edgeHandle?.visibility = if (shouldHide) View.GONE else View.VISIBLE
+        }
+    }
+
     private fun startForegroundNotification() {
         val chId = "modboost_overlay"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -131,7 +151,7 @@ class OverlayService : Service() {
         val b = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, chId)
         else @Suppress("DEPRECATION") Notification.Builder(this)
         val n = b.setContentTitle("ModBoost ${modeLabel()} Aktif")
-            .setContentText("Ketuk atau gesek garis neon di tepi kiri.")
+            .setContentText("Ketuk atau gesek tab neon di tepi kiri.")
             .setSmallIcon(android.R.drawable.ic_menu_manage)
             .build()
         startForeground(101, n)
@@ -192,26 +212,48 @@ class OverlayService : Service() {
     }
 
     private fun createEdgeHandle() {
+        val prefs = getSharedPreferences("modboost_prefs", MODE_PRIVATE)
+        val savedY = prefs.getInt("handle_y", 0)
+        val pillW = if (compactHandle) dp(12) else dp(16)
+        val pillH = if (compactHandle) dp(58) else dp(82)
+
         val wrapper = FrameLayout(this).apply { setBackgroundColor(Color.TRANSPARENT) }
-        val pill = View(this).apply {
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor(modeAccent()))
-                cornerRadii = floatArrayOf(0f, 0f, dp(6).toFloat(), dp(6).toFloat(), dp(6).toFloat(), dp(6).toFloat(), 0f, 0f)
-                alpha = 240
-            }
+
+        val innerBg = GradientDrawable().apply {
+            setColor(Color.parseColor("#E60B0F17"))
+            setStroke(dp(1), Color.parseColor(modeAccent()))
+            cornerRadii = floatArrayOf(0f, 0f, dp(10).toFloat(), dp(10).toFloat(), dp(10).toFloat(), dp(10).toFloat(), 0f, 0f)
         }
-        edgePill = pill
-        wrapper.addView(pill, FrameLayout.LayoutParams(dp(6), dp(96), Gravity.START or Gravity.CENTER_VERTICAL))
+        edgeInnerDrawable = innerBg
+
+        val pillBox = FrameLayout(this).apply { background = innerBg }
+        edgePill = pillBox
+
+        val chevron = TextView(this).apply {
+            text = "›"
+            textSize = if (compactHandle) 14f else 18f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor(modeAccent()))
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+        }
+        edgeChevron = chevron
+        pillBox.addView(chevron, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER
+        ))
+
+        wrapper.addView(pillBox, FrameLayout.LayoutParams(pillW, pillH, Gravity.START or Gravity.CENTER_VERTICAL))
 
         val params = WindowManager.LayoutParams(
-            dp(22), dp(104), overlayType(),
+            dp(26), pillH + dp(16), overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            x = 0; y = 0
+            x = 0; y = savedY
         }
         applyCutout(params)
+        edgeParams = params
 
         wrapper.post {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -219,21 +261,30 @@ class OverlayService : Service() {
             }
         }
 
-        var sx = 0f; var sy = 0f; var iy = 0; var opened = false
+        var sx = 0f; var sy = 0f; var iy = 0; var opened = false; var movedY = false
         wrapper.setOnTouchListener { _, e ->
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { sx = e.rawX; sy = e.rawY; iy = params.y; opened = false; true }
+                MotionEvent.ACTION_DOWN -> {
+                    sx = e.rawX; sy = e.rawY; iy = params.y; opened = false; movedY = false; true
+                }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = e.rawX - sx; val dy = e.rawY - sy
-                    if (!opened && dx > dp(16) && dx > abs(dy)) { opened = true; showSidebar() }
-                    else if (!opened && abs(dy) > dp(10)) {
-                        params.y = iy + dy.toInt()
+                    if (!opened && dx > dp(18) && dx > abs(dy) * 1.15f) {
+                        opened = true; showSidebar()
+                    } else if (!opened && abs(dy) > dp(8)) {
+                        movedY = true
+                        val maxOffset = (resources.displayMetrics.heightPixels * 0.42f).toInt()
+                        params.y = (iy + dy.toInt()).coerceIn(-maxOffset, maxOffset)
                         try { windowManager?.updateViewLayout(wrapper, params) } catch (_: Throwable) {}
                     }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (!opened && abs(e.rawX - sx) < dp(14) && abs(e.rawY - sy) < dp(14)) showSidebar()
+                    if (movedY) {
+                        prefs.edit().putInt("handle_y", params.y).apply()
+                    } else if (!opened && abs(e.rawX - sx) < dp(14) && abs(e.rawY - sy) < dp(14)) {
+                        showSidebar()
+                    }
                     true
                 }
                 else -> false
@@ -243,9 +294,17 @@ class OverlayService : Service() {
         try { windowManager?.addView(wrapper, params) } catch (_: Throwable) {}
     }
 
+    private fun recreateEdgeHandle() {
+        edgeHandle?.let { try { windowManager?.removeView(it) } catch (_: Throwable) {} }
+        edgeHandle = null
+        createEdgeHandle()
+        syncHandleVisibility()
+    }
+
     private fun refreshTheme() {
         val c = Color.parseColor(modeAccent())
-        (edgePill?.background as? GradientDrawable)?.setColor(c)
+        edgeInnerDrawable?.setStroke(dp(1), c)
+        edgeChevron?.setTextColor(c)
         panelBorderDrawable?.setStroke(dp(1), c)
         titleText?.setTextColor(c)
         titleText?.text = "MODBOOST  //  ${modeLabel()}"
@@ -254,11 +313,8 @@ class OverlayService : Service() {
     }
 
     private fun sectionTitle(text: String): TextView = TextView(this).apply {
-        this.text = text
-        textSize = 10f
-        typeface = Typeface.DEFAULT_BOLD
-        setTextColor(Color.parseColor("#CBD5E1"))
-        setPadding(dp(2), dp(8), 0, dp(4))
+        this.text = text; textSize = 10f; typeface = Typeface.DEFAULT_BOLD
+        setTextColor(Color.parseColor("#CBD5E1")); setPadding(dp(2), dp(8), 0, dp(4))
     }
 
     private fun statCard(label: String, initial: String, valColor: String): Pair<LinearLayout, TextView> {
@@ -281,10 +337,7 @@ class OverlayService : Service() {
     }
 
     private fun chipBtn(label: String, active: Boolean, onClick: () -> Unit): TextView = TextView(this).apply {
-        text = label
-        gravity = Gravity.CENTER
-        textSize = 10f
-        typeface = Typeface.DEFAULT_BOLD
+        text = label; gravity = Gravity.CENTER; textSize = 10f; typeface = Typeface.DEFAULT_BOLD
         setTextColor(if (active) Color.parseColor(modeAccent()) else Color.parseColor("#CBD5E1"))
         background = GradientDrawable().apply {
             setColor(if (active) Color.parseColor("#1E1218") else Color.parseColor("#111722"))
@@ -292,9 +345,7 @@ class OverlayService : Service() {
             cornerRadius = dp(9).toFloat()
         }
         setPadding(dp(6), dp(7), dp(6), dp(7))
-        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-            setMargins(dp(2), 0, dp(2), 0)
-        }
+        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(dp(2), 0, dp(2), 0) }
         setOnClickListener { onClick() }
     }
 
@@ -307,17 +358,11 @@ class OverlayService : Service() {
                 cornerRadius = dp(10).toFloat()
             }
             setPadding(dp(10), dp(8), dp(10), dp(8))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                setMargins(dp(3), dp(3), dp(3), dp(3))
-            }
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) }
             setOnClickListener { onClick() }
         }
-        tile.addView(TextView(this).apply {
-            text = title; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.parseColor(accentHex))
-        })
-        tile.addView(TextView(this).apply {
-            text = subText; textSize = 9f; setTextColor(Color.parseColor("#94A3B8"))
-        })
+        tile.addView(TextView(this).apply { text = title; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.parseColor(accentHex)) })
+        tile.addView(TextView(this).apply { text = subText; textSize = 9f; setTextColor(Color.parseColor("#94A3B8")) })
         return tile
     }
 
@@ -330,10 +375,7 @@ class OverlayService : Service() {
         setOnClickListener { onClick() }
     }
 
-    private fun reopenSidebar() {
-        hideSidebar()
-        showSidebar()
-    }
+    private fun reopenSidebar() { hideSidebar(); showSidebar() }
 
     private fun showSidebar() {
         if (sidebarView != null) { updateStats(); return }
@@ -345,35 +387,21 @@ class OverlayService : Service() {
         }
         panelBorderDrawable = bg
 
-        val scroll = ScrollView(this).apply {
-            background = bg
-            isVerticalScrollBarEnabled = false
-        }
+        val scroll = ScrollView(this).apply { background = bg; isVerticalScrollBarEnabled = false }
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(12), dp(12), dp(12)) }
 
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-        }
-
-        // Header
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(2), 0, dp(2), dp(6))
-        }
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(2), 0, dp(2), dp(6)) }
         val title = TextView(this).apply {
             text = "MODBOOST  //  ${modeLabel()}"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.parseColor(modeAccent()))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         titleText = title
-        val clock = TextView(this).apply {
-            text = nowClock(); textSize = 11f; typeface = Typeface.MONOSPACE; setTextColor(Color.parseColor("#CBD5E1"))
-        }
+        val clock = TextView(this).apply { text = nowClock(); textSize = 11f; typeface = Typeface.MONOSPACE; setTextColor(Color.parseColor("#CBD5E1")) }
         clockValView = clock
         header.addView(title); header.addView(clock)
         panel.addView(header)
 
-        // 2x2 Stat Cards (Persis Canvas)
         val statRow1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val (fpsBox, fpsV) = statCard("FPS Target", "$targetFps FPS", modeAccent())
         val (tempBox, tempV) = statCard("Suhu HP", "-", "#F8FAFC")
@@ -388,7 +416,6 @@ class OverlayService : Service() {
         statRow2.addView(ramBox); statRow2.addView(batBox)
         panel.addView(statRow2)
 
-        // Mode Performa (Normal Hijau / Seimbang Kuning / X-Mode Merah)
         panel.addView(sectionTitle("Mode Performa"))
         val modeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         modeRow.addView(chipBtn("Normal", currentMode == 0) {
@@ -408,7 +435,6 @@ class OverlayService : Service() {
         })
         panel.addView(modeRow)
 
-        // Mode Frame Rate (60 / 90 / 120)
         panel.addView(sectionTitle("Mode Frame Rate"))
         val fpsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         listOf(60, 90, 120).forEach { fps ->
@@ -419,7 +445,6 @@ class OverlayService : Service() {
         }
         panel.addView(fpsRow)
 
-        // Kontrol Cepat (2x2)
         panel.addView(sectionTitle("Kontrol Cepat"))
         val ctrlRow1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         ctrlRow1.addView(actionTile("DND: ${if (dndOn) "Aktif" else "Mati"}", "Jangan ganggu", if (dndOn) "#FDE047" else "#F8FAFC") {
@@ -449,7 +474,19 @@ class OverlayService : Service() {
         })
         panel.addView(ctrlRow2)
 
-        // Jendela Mengambang (2x2)
+        val sizeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(3), 0, 0) }
+        sizeRow.addView(chipBtn("Handle: Kecil", compactHandle) {
+            compactHandle = true
+            getSharedPreferences("modboost_prefs", MODE_PRIVATE).edit().putBoolean("compact_handle", true).apply()
+            recreateEdgeHandle(); reopenSidebar()
+        })
+        sizeRow.addView(chipBtn("Handle: Sedang", !compactHandle) {
+            compactHandle = false
+            getSharedPreferences("modboost_prefs", MODE_PRIVATE).edit().putBoolean("compact_handle", false).apply()
+            recreateEdgeHandle(); reopenSidebar()
+        })
+        panel.addView(sizeRow)
+
         panel.addView(sectionTitle("Jendela Mengambang"))
         val flRow1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         flRow1.addView(actionTile("Mini HUD", "FPS & suhu", "#FFFFFF") { toggleFloating("hud") })
@@ -461,10 +498,7 @@ class OverlayService : Service() {
         flRow2.addView(actionTile("Panduan", "Tips stabil", "#FFFFFF") { toggleFloating("guide") })
         panel.addView(flRow2)
 
-        // Footer
-        val footer = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(8), 0, 0)
-        }
+        val footer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(8), 0, 0) }
         footer.addView(footerBtn("APLIKASI", "#1E293B", "#E2E8F0") {
             hideSidebar()
             startActivity(Intent(this, MainActivity::class.java).apply {
@@ -482,13 +516,11 @@ class OverlayService : Service() {
             dp(268), maxH, overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            x = 0; y = 0
-        }
+        ).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL; x = 0; y = 0 }
         applyCutout(params)
 
         sidebarView = scroll
+        syncHandleVisibility()
         try { windowManager?.addView(scroll, params) } catch (_: Throwable) {}
         updateStats()
     }
@@ -511,7 +543,7 @@ class OverlayService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            x = when (kind) { "notes" -> -dp(40); "timer" -> dp(60); "guide" -> 0; else -> 0 }
+            x = when (kind) { "notes" -> -dp(40); "timer" -> dp(60); else -> 0 }
             y = when (kind) { "hud" -> dp(10); "notes" -> dp(48); "timer" -> dp(80); else -> dp(60) }
         }
         applyCutout(params)
@@ -526,7 +558,6 @@ class OverlayService : Service() {
             setPadding(dp(10), dp(7), dp(10), dp(8))
         }
 
-        // Draggable header
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val lbl = TextView(this).apply {
             text = when (kind) {
@@ -549,8 +580,7 @@ class OverlayService : Service() {
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { sx = e.rawX; sy = e.rawY; ix = params.x; iy = params.y; true }
                 MotionEvent.ACTION_MOVE -> {
-                    params.x = ix + (e.rawX - sx).toInt()
-                    params.y = iy + (e.rawY - sy).toInt()
+                    params.x = ix + (e.rawX - sx).toInt(); params.y = iy + (e.rawY - sy).toInt()
                     try { windowManager?.updateViewLayout(box, params) } catch (_: Throwable) {}
                     true
                 }
@@ -559,17 +589,14 @@ class OverlayService : Service() {
         }
 
         if (kind == "hud") {
-            val tv = TextView(this).apply {
-                textSize = 10f; typeface = Typeface.MONOSPACE; setTextColor(Color.parseColor("#F8FAFC"))
-            }
+            val tv = TextView(this).apply { textSize = 10f; typeface = Typeface.MONOSPACE; setTextColor(Color.parseColor("#F8FAFC")) }
             miniHudText = tv
             box.addView(tv)
             box.setOnTouchListener { _, e ->
                 when (e.actionMasked) {
                     MotionEvent.ACTION_DOWN -> { sx = e.rawX; sy = e.rawY; ix = params.x; iy = params.y; true }
                     MotionEvent.ACTION_MOVE -> {
-                        params.x = ix + (e.rawX - sx).toInt()
-                        params.y = iy + (e.rawY - sy).toInt()
+                        params.x = ix + (e.rawX - sx).toInt(); params.y = iy + (e.rawY - sy).toInt()
                         try { windowManager?.updateViewLayout(box, params) } catch (_: Throwable) {}
                         true
                     }
@@ -580,12 +607,8 @@ class OverlayService : Service() {
             box.addView(bar)
             when (kind) {
                 "notes" -> box.addView(EditText(this).apply {
-                    hint = "Tulis catatan/combo..."
-                    setHintTextColor(Color.parseColor("#64748B"))
-                    setTextColor(Color.parseColor("#FFFFFF"))
-                    textSize = 11f
-                    minLines = 2
-                    background = null
+                    hint = "Tulis catatan/combo..."; setHintTextColor(Color.parseColor("#64748B"))
+                    setTextColor(Color.parseColor("#FFFFFF")); textSize = 11f; minLines = 2; background = null
                 })
                 "timer" -> {
                     val tv = TextView(this).apply {
@@ -597,12 +620,10 @@ class OverlayService : Service() {
                     box.addView(tv)
                     val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                     row.addView(footerBtn(if (timerRunning) "PAUSE" else "MULAI", "#1E293B", "#6EE7B7") {
-                        timerRunning = !timerRunning
-                        toggleFloating("timer"); toggleFloating("timer")
+                        timerRunning = !timerRunning; toggleFloating("timer"); toggleFloating("timer")
                     })
                     row.addView(footerBtn("RESET", "#27272A", "#FCA5A5") {
-                        timerRunning = false; timerSeconds = 0
-                        timerTextView?.text = "00:00"
+                        timerRunning = false; timerSeconds = 0; timerTextView?.text = "00:00"
                     })
                     box.addView(row)
                 }
@@ -620,9 +641,7 @@ class OverlayService : Service() {
     }
 
     private fun closeAllFloating() {
-        floatingWindows.values.forEach {
-            try { windowManager?.removeView(it) } catch (_: Throwable) {}
-        }
+        floatingWindows.values.forEach { try { windowManager?.removeView(it) } catch (_: Throwable) {} }
         floatingWindows.clear()
         miniHudText = null
         timerTextView = null
@@ -631,6 +650,7 @@ class OverlayService : Service() {
     private fun hideSidebar() {
         sidebarView?.let { try { windowManager?.removeView(it) } catch (_: Throwable) {} }
         sidebarView = null
+        syncHandleVisibility()
         fpsValView = null; tempValView = null; batValView = null; ramValView = null
         clockValView = null; titleText = null; panelBorderDrawable = null
     }
@@ -641,6 +661,7 @@ class OverlayService : Service() {
         hideSidebar()
         edgeHandle?.let { try { windowManager?.removeView(it) } catch (_: Throwable) {} }
         edgeHandle = null
+        if (activeInstance === this) activeInstance = null
         super.onDestroy()
     }
 }

@@ -89,6 +89,18 @@ class MainActivity : AppCompatActivity() {
         webView.loadUrl("file:///android_asset/modboost_app.html")
     }
 
+    override fun onResume() {
+        super.onResume()
+        OverlayService.isAppInForeground = true
+        OverlayService.activeInstance?.syncHandleVisibility()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        OverlayService.isAppInForeground = false
+        OverlayService.activeInstance?.syncHandleVisibility()
+    }
+
     override fun onDestroy() {
         try {
             Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener)
