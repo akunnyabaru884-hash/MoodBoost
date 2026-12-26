@@ -1,5 +1,6 @@
 package com.modboost.app
 
+import android.app.ActivityManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -10,28 +11,55 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
-import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import rikka.shizuku.Shizuku
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.abs
 
 class OverlayService : Service() {
 
     private var windowManager: WindowManager? = null
     private var edgeHandle: View? = null
+    private var edgePill: View? = null
     private var sidebarView: View? = null
-    private var infoTextView: TextView? = null
+    private var miniHudView: View? = null
+
+    private var tempValView: TextView? = null
+    private var batValView: TextView? = null
+    private var ramValView: TextView? = null
+    private var clockValView: TextView? = null
+    private var miniHudText: TextView? = null
+    private var titleText: TextView? = null
+    private var panelBorderDrawable: GradientDrawable? = null
+
+    private var currentMode = 2 // 0=Harian (Hijau), 1=Seimbang (Kuning), 2=X-Mode (Merah)
+    private var dndOn = false
+    private var animZero = true
+    private var brightnessLevel = 1 // 0=Rendah, 1=Sedang, 2=Maks
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val refreshRunnable = object : Runnable {
+        override fun run() {
+            updateStats()
+            handler.postDelayed(this, 2500L)
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -40,12 +68,26 @@ class OverlayService : Service() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         startForegroundNotification()
         createEdgeHandle()
+        handler.post(refreshRunnable)
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         hideSidebar()
+        hideMiniHud()
         stopSelf()
         super.onTaskRemoved(rootIntent)
+    }
+
+    private fun modeAccentColor(): String = when (currentMode) {
+        0 -> "#10B981" // Harian - Hijau
+        1 -> "#F59E0B" // Seimbang - Kuning
+        else -> "#FF1744" // X-Mode Fokus Game - Merah ROG
+    }
+
+    private fun modeName(): String = when (currentMode) {
+        0 -> "NORMAL"
+        1 -> "BALANCED"
+        else -> "X-MODE"
     }
 
     private fun overlayType(): Int {
@@ -72,11 +114,10 @@ class OverlayService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 channelId,
-                "ModBoost Game Sidebar",
+                "ModBoost Game Genie",
                 NotificationManager.IMPORTANCE_LOW
             )
-            val nm = getSystemService(NotificationManager::class.java)
-            nm?.createNotificationChannel(channel)
+            getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
         }
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(this, channelId)
@@ -85,28 +126,63 @@ class OverlayService : Service() {
             Notification.Builder(this)
         }
         val notification = builder
-            .setContentTitle("ModBoost Game Space Aktif")
-            .setContentText("Ketuk atau gesek garis merah di tepi kiri.")
+            .setContentTitle("ModBoost X-Mode Aktif")
+            .setContentText("Ketuk atau gesek garis neon di tepi kiri.")
             .setSmallIcon(android.R.drawable.ic_menu_manage)
             .build()
 
         startForeground(101, notification)
     }
 
-    private fun readBatteryInfo(): String {
+    private fun readTempC(): Double {
         return try {
             val intent = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-            val tempC = (intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0) / 10.0
-            val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
-            val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
-            val pct = if (level >= 0 && scale > 0) ((level * 100f) / scale).toInt() else -1
-            "Suhu HP: ${tempC}°C  |  Baterai: ${if (pct >= 0) "$pct%" else "-"}"
+            (intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 350) ?: 350) / 10.0
         } catch (_: Throwable) {
-            "Suhu HP: -  |  Baterai: -"
+            0.0
         }
     }
 
-    private fun runShizukuKillAll() {
+    private fun readBatteryPct(): Int {
+        return try {
+            val intent = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+            val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+            if (level >= 0 && scale > 0) ((level * 100f) / scale).toInt() else -1
+        } catch (_: Throwable) {
+            -1
+        }
+    }
+
+    private fun readFreeRamGb(): String {
+        return try {
+            val am = getSystemService(ACTIVITY_SERVICE) as ActivityManager
+            val mi = ActivityManager.MemoryInfo()
+            am.getMemoryInfo(mi)
+            String.format(Locale.US, "%.1f GB", mi.availMem / (1024.0 * 1024.0 * 1024.0))
+        } catch (_: Throwable) {
+            "- GB"
+        }
+    }
+
+    private fun currentTime(): String =
+        SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+
+    private fun updateStats() {
+        val temp = String.format(Locale.US, "%.0f°C", readTempC())
+        val batPct = readBatteryPct()
+        val bat = if (batPct >= 0) "$batPct%" else "-"
+        val ram = readFreeRamGb()
+        val clock = currentTime()
+
+        tempValView?.text = temp
+        batValView?.text = bat
+        ramValView?.text = ram
+        clockValView?.text = clock
+        miniHudText?.text = "${modeName()}  •  $temp  •  $bat  •  $ram  •  $clock"
+    }
+
+    private fun runShizuku(command: String, successMsg: String) {
         try {
             if (!Shizuku.pingBinder() || Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
                 Toast.makeText(this, "Shizuku belum aktif / belum diberi izin.", Toast.LENGTH_SHORT).show()
@@ -119,34 +195,41 @@ class OverlayService : Service() {
                 String::class.java
             )
             method.isAccessible = true
-            val proc = method.invoke(null, arrayOf("sh", "-c", "am kill-all"), null, null) as Process
+            val proc = method.invoke(null, arrayOf("sh", "-c", command), null, null) as Process
             proc.waitFor()
-            Toast.makeText(this, "Proses latar dibersihkan!", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, successMsg, Toast.LENGTH_SHORT).show()
         } catch (_: Throwable) {
-            Toast.makeText(this, "Gagal menjalankan bersih RAM.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Gagal menjalankan perintah.", Toast.LENGTH_SHORT).show()
         }
     }
 
+    private fun updateAccentUI() {
+        val color = Color.parseColor(modeAccentColor())
+        (edgePill?.background as? GradientDrawable)?.setColor(color)
+        panelBorderDrawable?.setStroke(dp(1), color)
+        titleText?.setTextColor(color)
+        titleText?.text = "MODBOOST  //  ${modeName()}"
+        updateStats()
+    }
+
     private fun createEdgeHandle() {
-        // Transparent outer touch target (22dp wide) so it is easy to grab/swipe
         val wrapper = FrameLayout(this).apply {
             setBackgroundColor(Color.TRANSPARENT)
         }
 
-        // Visible thin red pill (6dp wide) flush on the left edge
         val pill = View(this).apply {
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#EF4444"))
+                setColor(Color.parseColor(modeAccentColor()))
                 cornerRadii = floatArrayOf(0f, 0f, dp(6).toFloat(), dp(6).toFloat(), dp(6).toFloat(), dp(6).toFloat(), 0f, 0f)
-                alpha = 235
+                alpha = 240
             }
         }
-        val pillLp = FrameLayout.LayoutParams(dp(6), dp(92), Gravity.START or Gravity.CENTER_VERTICAL)
-        wrapper.addView(pill, pillLp)
+        edgePill = pill
+        wrapper.addView(pill, FrameLayout.LayoutParams(dp(6), dp(96), Gravity.START or Gravity.CENTER_VERTICAL))
 
         val params = WindowManager.LayoutParams(
             dp(22),
-            dp(100),
+            dp(104),
             overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
@@ -158,7 +241,6 @@ class OverlayService : Service() {
         }
         applyCutoutShortEdges(params)
 
-        // Prevent Android Back gesture from stealing swipes on the handle
         wrapper.post {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 wrapper.systemGestureExclusionRects = listOf(Rect(0, 0, wrapper.width, wrapper.height))
@@ -168,7 +250,7 @@ class OverlayService : Service() {
         var startRawX = 0f
         var startRawY = 0f
         var initialY = 0
-        var handledSwipe = false
+        var opened = false
 
         wrapper.setOnTouchListener { _, event ->
             when (event.actionMasked) {
@@ -176,27 +258,25 @@ class OverlayService : Service() {
                     startRawX = event.rawX
                     startRawY = event.rawY
                     initialY = params.y
-                    handledSwipe = false
+                    opened = false
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = event.rawX - startRawX
                     val dy = event.rawY - startRawY
-                    if (!handledSwipe && dx > dp(16) && dx > abs(dy)) {
-                        handledSwipe = true
+                    if (!opened && dx > dp(16) && dx > abs(dy)) {
+                        opened = true
                         showSidebar()
-                    } else if (!handledSwipe && abs(dy) > dp(10)) {
+                    } else if (!opened && abs(dy) > dp(10)) {
                         params.y = initialY + dy.toInt()
-                        try {
-                            windowManager?.updateViewLayout(wrapper, params)
-                        } catch (_: Throwable) {}
+                        try { windowManager?.updateViewLayout(wrapper, params) } catch (_: Throwable) {}
                     }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
                     val dx = event.rawX - startRawX
                     val dy = event.rawY - startRawY
-                    if (!handledSwipe && abs(dx) < dp(14) && abs(dy) < dp(14)) {
+                    if (!opened && abs(dx) < dp(14) && abs(dy) < dp(14)) {
                         showSidebar()
                     }
                     true
@@ -206,27 +286,86 @@ class OverlayService : Service() {
         }
 
         edgeHandle = wrapper
-        try {
-            windowManager?.addView(wrapper, params)
-        } catch (_: Throwable) {}
+        try { windowManager?.addView(wrapper, params) } catch (_: Throwable) {}
     }
 
-    private fun makeBtn(label: String, bgHex: String, textHex: String = "#FFFFFF", onClick: () -> Unit): Button {
-        return Button(this).apply {
-            text = label
-            isAllCaps = false
-            setTextColor(Color.parseColor(textHex))
-            textSize = 12f
+    private fun makeStatCard(label: String, initial: String): Pair<LinearLayout, TextView> {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
             background = GradientDrawable().apply {
-                setColor(Color.parseColor(bgHex))
+                setColor(Color.parseColor("#141923"))
+                setStroke(dp(1), Color.parseColor("#263042"))
+                cornerRadius = dp(8).toFloat()
+            }
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                setMargins(dp(3), 0, dp(3), 0)
+            }
+        }
+        val lbl = TextView(this).apply {
+            text = label
+            textSize = 9f
+            setTextColor(Color.parseColor("#94A3B8"))
+            gravity = Gravity.CENTER
+        }
+        val valView = TextView(this).apply {
+            text = initial
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#F8FAFC"))
+            gravity = Gravity.CENTER
+        }
+        box.addView(lbl)
+        box.addView(valView)
+        return Pair(box, valView)
+    }
+
+    private fun makeTile(title: String, subtitle: String, accentHex: String = "#E2E8F0", onClick: (TextView) -> Unit): LinearLayout {
+        val tile = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#151B26"))
+                setStroke(dp(1), Color.parseColor("#2A3548"))
                 cornerRadius = dp(10).toFloat()
             }
-            setPadding(dp(10), dp(6), dp(10), dp(6))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                topMargin = dp(8)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                setMargins(dp(3), dp(3), dp(3), dp(3))
+            }
+        }
+        val t = TextView(this).apply {
+            text = title
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor(accentHex))
+        }
+        val sub = TextView(this).apply {
+            text = subtitle
+            textSize = 9f
+            setTextColor(Color.parseColor("#94A3B8"))
+        }
+        tile.addView(t)
+        tile.addView(sub)
+        tile.setOnClickListener { onClick(sub) }
+        return tile
+    }
+
+    private fun makeFooterBtn(label: String, bgHex: String, textHex: String, onClick: () -> Unit): TextView {
+        return TextView(this).apply {
+            text = label
+            gravity = Gravity.CENTER
+            textSize = 10f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor(textHex))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor(bgHex))
+                cornerRadius = dp(8).toFloat()
+            }
+            setPadding(dp(6), dp(8), dp(6), dp(8))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                setMargins(dp(3), 0, dp(3), 0)
             }
             setOnClickListener { onClick() }
         }
@@ -234,59 +373,144 @@ class OverlayService : Service() {
 
     private fun showSidebar() {
         if (sidebarView != null) {
-            infoTextView?.text = readBatteryInfo()
+            updateStats()
             return
         }
 
-        val containerBg = GradientDrawable().apply {
-            setColor(Color.parseColor("#E60B0F17"))
-            setStroke(dp(1), Color.parseColor("#EF4444"))
-            cornerRadii = floatArrayOf(0f, 0f, dp(18).toFloat(), dp(18).toFloat(), dp(18).toFloat(), dp(18).toFloat(), 0f, 0f)
+        val bg = GradientDrawable().apply {
+            setColor(Color.parseColor("#F0080B10"))
+            setStroke(dp(1), Color.parseColor(modeAccentColor()))
+            cornerRadii = floatArrayOf(0f, 0f, dp(16).toFloat(), dp(16).toFloat(), dp(16).toFloat(), dp(16).toFloat(), 0f, 0f)
         }
+        panelBorderDrawable = bg
 
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = containerBg
-            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = bg
+            setPadding(dp(12), dp(12), dp(12), dp(12))
         }
 
+        // Header
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), 0, dp(2), dp(8))
+        }
         val title = TextView(this).apply {
-            text = "MODBOOST SIDEBAR"
-            setTextColor(Color.parseColor("#FCA5A5"))
-            textSize = 12f
-            paint.isFakeBoldText = true
+            text = "MODBOOST  //  ${modeName()}"
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor(modeAccentColor()))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
-
-        val info = TextView(this).apply {
-            text = readBatteryInfo()
-            setTextColor(Color.parseColor("#E2E8F0"))
-            textSize = 12f
-            setPadding(0, dp(8), 0, dp(4))
+        titleText = title
+        val clock = TextView(this).apply {
+            text = currentTime()
+            textSize = 11f
+            typeface = Typeface.MONOSPACE
+            setTextColor(Color.parseColor("#CBD5E1"))
         }
-        infoTextView = info
+        clockValView = clock
+        header.addView(title)
+        header.addView(clock)
+        panel.addView(header)
 
-        panel.addView(title)
-        panel.addView(info)
-        panel.addView(makeBtn("Bersih RAM (Shizuku)", "#1E293B", "#67E8F9") {
-            runShizukuKillAll()
-            infoTextView?.text = readBatteryInfo()
+        // Stat Row (Suhu, Baterai, RAM)
+        val statsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, 0, 0, dp(8))
+        }
+        val (tempBox, tempV) = makeStatCard("SUHU", "-")
+        val (batBox, batV) = makeStatCard("BATERAI", "-")
+        val (ramBox, ramV) = makeStatCard("RAM FREE", "-")
+        tempValView = tempV
+        batValView = batV
+        ramValView = ramV
+        statsRow.addView(tempBox)
+        statsRow.addView(batBox)
+        statsRow.addView(ramBox)
+        panel.addView(statsRow)
+
+        // Row 1: Mode & Bersih RAM
+        val row1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        row1.addView(makeTile("MODE", modeName(), modeAccentColor()) { sub ->
+            currentMode = (currentMode + 1) % 3
+            sub.text = modeName()
+            updateAccentUI()
+            val animVal = if (currentMode == 0) 1 else if (currentMode == 1) 0.5 else 0
+            runShizuku(
+                "settings put global window_animation_scale $animVal && settings put global transition_animation_scale $animVal && settings put global animator_duration_scale $animVal",
+                "Mode ${modeName()} aktif"
+            )
         })
-        panel.addView(makeBtn("Buka Aplikasi ModBoost", "#EF4444", "#FFFFFF") {
+        row1.addView(makeTile("BERSIH RAM", "Kill latar", "#00E5FF") {
+            runShizuku("am kill-all", "Proses latar dibersihkan!")
+            updateStats()
+        })
+        panel.addView(row1)
+
+        // Row 2: DND & Animasi
+        val row2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        row2.addView(makeTile("DND", if (dndOn) "Aktif" else "Mati", "#FDE047") { sub ->
+            dndOn = !dndOn
+            sub.text = if (dndOn) "Aktif" else "Mati"
+            runShizuku("settings put global zen_mode ${if (dndOn) 1 else 0}", if (dndOn) "DND Aktif" else "DND Mati")
+        })
+        row2.addView(makeTile("ANIMASI", if (animZero) "0x Cepat" else "1x Normal", "#6EE7B7") { sub ->
+            animZero = !animZero
+            val v = if (animZero) 0 else 1
+            sub.text = if (animZero) "0x Cepat" else "1x Normal"
+            runShizuku(
+                "settings put global window_animation_scale $v && settings put global transition_animation_scale $v && settings put global animator_duration_scale $v",
+                "Animasi diatur ke ${v}x"
+            )
+        })
+        panel.addView(row2)
+
+        // Row 3: Mini HUD & Kecerahan
+        val row3 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        row3.addView(makeTile("MINI HUD", if (miniHudView != null) "Tampil" else "Mati", "#C4B5FD") { sub ->
+            if (miniHudView == null) {
+                showMiniHud()
+                sub.text = "Tampil"
+            } else {
+                hideMiniHud()
+                sub.text = "Mati"
+            }
+        })
+        val brLabels = arrayOf("Rendah", "Sedang", "Maks")
+        val brValues = arrayOf(65, 165, 255)
+        row3.addView(makeTile("CAHAYA", brLabels[brightnessLevel], "#FDBA74") { sub ->
+            brightnessLevel = (brightnessLevel + 1) % 3
+            sub.text = brLabels[brightnessLevel]
+            runShizuku("settings put system screen_brightness ${brValues[brightnessLevel]}", "Kecerahan: ${brLabels[brightnessLevel]}")
+        })
+        panel.addView(row3)
+
+        // Footer buttons
+        val footer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(8), 0, 0)
+        }
+        footer.addView(makeFooterBtn("APLIKASI", "#1E293B", "#E2E8F0") {
             hideSidebar()
             val openIntent = Intent(this, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             }
             startActivity(openIntent)
         })
-        panel.addView(makeBtn("Tutup Panel", "#1F2937", "#E2E8F0") {
+        footer.addView(makeFooterBtn("TUTUP", "#27272A", "#FFFFFF") {
             hideSidebar()
         })
-        panel.addView(makeBtn("Matikan Overlay", "#3F1D1D", "#FCA5A5") {
+        footer.addView(makeFooterBtn("OFF", "#450A0A", "#FCA5A5") {
+            hideMiniHud()
+            hideSidebar()
             stopSelf()
         })
+        panel.addView(footer)
 
         val params = WindowManager.LayoutParams(
-            dp(220),
+            dp(260),
             WindowManager.LayoutParams.WRAP_CONTENT,
             overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
@@ -300,9 +524,67 @@ class OverlayService : Service() {
         applyCutoutShortEdges(params)
 
         sidebarView = panel
-        try {
-            windowManager?.addView(panel, params)
-        } catch (_: Throwable) {}
+        try { windowManager?.addView(panel, params) } catch (_: Throwable) {}
+        updateStats()
+    }
+
+    private fun showMiniHud() {
+        if (miniHudView != null) return
+        val hud = TextView(this).apply {
+            textSize = 10f
+            typeface = Typeface.MONOSPACE
+            setTextColor(Color.parseColor("#F8FAFC"))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#CC090D14"))
+                setStroke(dp(1), Color.parseColor(modeAccentColor()))
+                cornerRadius = dp(12).toFloat()
+            }
+            setPadding(dp(10), dp(5), dp(10), dp(5))
+        }
+        miniHudText = hud
+
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            overlayType(),
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            x = 0
+            y = dp(12)
+        }
+        applyCutoutShortEdges(params)
+
+        // Draggable Mini HUD
+        var sx = 0f; var sy = 0f; var ix = 0; var iy = 0
+        hud.setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    sx = e.rawX; sy = e.rawY; ix = params.x; iy = params.y; true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    params.x = ix + (e.rawX - sx).toInt()
+                    params.y = iy + (e.rawY - sy).toInt()
+                    try { windowManager?.updateViewLayout(hud, params) } catch (_: Throwable) {}
+                    true
+                }
+                else -> false
+            }
+        }
+
+        miniHudView = hud
+        try { windowManager?.addView(hud, params) } catch (_: Throwable) {}
+        updateStats()
+    }
+
+    private fun hideMiniHud() {
+        miniHudView?.let {
+            try { windowManager?.removeView(it) } catch (_: Throwable) {}
+        }
+        miniHudView = null
+        miniHudText = null
     }
 
     private fun hideSidebar() {
@@ -310,15 +592,22 @@ class OverlayService : Service() {
             try { windowManager?.removeView(it) } catch (_: Throwable) {}
         }
         sidebarView = null
-        infoTextView = null
+        tempValView = null
+        batValView = null
+        ramValView = null
+        clockValView = null
+        titleText = null
+        panelBorderDrawable = null
     }
 
     override fun onDestroy() {
-        super.onDestroy()
+        handler.removeCallbacks(refreshRunnable)
+        hideMiniHud()
         hideSidebar()
         edgeHandle?.let {
             try { windowManager?.removeView(it) } catch (_: Throwable) {}
         }
         edgeHandle = null
+        super.onDestroy()
     }
 }
