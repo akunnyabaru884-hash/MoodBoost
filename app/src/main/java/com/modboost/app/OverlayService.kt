@@ -9,6 +9,7 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.os.BatteryManager
 import android.os.Build
@@ -18,6 +19,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -29,7 +31,6 @@ class OverlayService : Service() {
     private var windowManager: WindowManager? = null
     private var edgeHandle: View? = null
     private var sidebarView: View? = null
-    private var edgeParams: WindowManager.LayoutParams? = null
     private var infoTextView: TextView? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -39,6 +40,12 @@ class OverlayService : Service() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         startForegroundNotification()
         createEdgeHandle()
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        hideSidebar()
+        stopSelf()
+        super.onTaskRemoved(rootIntent)
     }
 
     private fun overlayType(): Int {
@@ -79,7 +86,7 @@ class OverlayService : Service() {
         }
         val notification = builder
             .setContentTitle("ModBoost Game Space Aktif")
-            .setContentText("Gesek handle merah di tepi kiri untuk membuka sidebar.")
+            .setContentText("Ketuk atau gesek garis merah di tepi kiri.")
             .setSmallIcon(android.R.drawable.ic_menu_manage)
             .build()
 
@@ -121,23 +128,28 @@ class OverlayService : Service() {
     }
 
     private fun createEdgeHandle() {
-        val handleBg = GradientDrawable().apply {
-            setColor(Color.parseColor("#EF4444"))
-            cornerRadii = floatArrayOf(0f, 0f, dp(8).toFloat(), dp(8).toFloat(), dp(8).toFloat(), dp(8).toFloat(), 0f, 0f)
-            alpha = 230
+        // Transparent outer touch target (22dp wide) so it is easy to grab/swipe
+        val wrapper = FrameLayout(this).apply {
+            setBackgroundColor(Color.TRANSPARENT)
         }
 
-        val handle = View(this).apply {
-            background = handleBg
+        // Visible thin red pill (6dp wide) flush on the left edge
+        val pill = View(this).apply {
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#EF4444"))
+                cornerRadii = floatArrayOf(0f, 0f, dp(6).toFloat(), dp(6).toFloat(), dp(6).toFloat(), dp(6).toFloat(), 0f, 0f)
+                alpha = 235
+            }
         }
+        val pillLp = FrameLayout.LayoutParams(dp(6), dp(92), Gravity.START or Gravity.CENTER_VERTICAL)
+        wrapper.addView(pill, pillLp)
 
         val params = WindowManager.LayoutParams(
-            dp(10),
-            dp(96),
+            dp(22),
+            dp(100),
             overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
@@ -146,30 +158,37 @@ class OverlayService : Service() {
         }
         applyCutoutShortEdges(params)
 
+        // Prevent Android Back gesture from stealing swipes on the handle
+        wrapper.post {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                wrapper.systemGestureExclusionRects = listOf(Rect(0, 0, wrapper.width, wrapper.height))
+            }
+        }
+
         var startRawX = 0f
         var startRawY = 0f
         var initialY = 0
-        var openedBySwipe = false
+        var handledSwipe = false
 
-        handle.setOnTouchListener { _, event ->
+        wrapper.setOnTouchListener { _, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     startRawX = event.rawX
                     startRawY = event.rawY
                     initialY = params.y
-                    openedBySwipe = false
+                    handledSwipe = false
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = event.rawX - startRawX
                     val dy = event.rawY - startRawY
-                    if (!openedBySwipe && dx > dp(28) && dx > abs(dy)) {
-                        openedBySwipe = true
+                    if (!handledSwipe && dx > dp(16) && dx > abs(dy)) {
+                        handledSwipe = true
                         showSidebar()
-                    } else if (!openedBySwipe && abs(dy) > dp(10)) {
+                    } else if (!handledSwipe && abs(dy) > dp(10)) {
                         params.y = initialY + dy.toInt()
                         try {
-                            windowManager?.updateViewLayout(handle, params)
+                            windowManager?.updateViewLayout(wrapper, params)
                         } catch (_: Throwable) {}
                     }
                     true
@@ -177,7 +196,7 @@ class OverlayService : Service() {
                 MotionEvent.ACTION_UP -> {
                     val dx = event.rawX - startRawX
                     val dy = event.rawY - startRawY
-                    if (!openedBySwipe && abs(dx) < dp(12) && abs(dy) < dp(12)) {
+                    if (!handledSwipe && abs(dx) < dp(14) && abs(dy) < dp(14)) {
                         showSidebar()
                     }
                     true
@@ -186,10 +205,9 @@ class OverlayService : Service() {
             }
         }
 
-        edgeParams = params
-        edgeHandle = handle
+        edgeHandle = wrapper
         try {
-            windowManager?.addView(handle, params)
+            windowManager?.addView(wrapper, params)
         } catch (_: Throwable) {}
     }
 
@@ -267,28 +285,12 @@ class OverlayService : Service() {
             stopSelf()
         })
 
-        // Swipe left inside panel to close it
-        var downX = 0f
-        panel.setOnTouchListener { _, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { downX = event.rawX; false }
-                MotionEvent.ACTION_MOVE -> {
-                    if (downX - event.rawX > dp(45)) {
-                        hideSidebar()
-                        true
-                    } else false
-                }
-                else -> false
-            }
-        }
-
         val params = WindowManager.LayoutParams(
             dp(220),
             WindowManager.LayoutParams.WRAP_CONTENT,
             overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
