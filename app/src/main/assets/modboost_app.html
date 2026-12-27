@@ -690,94 +690,83 @@
 
   <script>
     (function () {
-      const STORAGE_KEY = 'modboost_proto_v1';
+      const STORAGE_KEY = 'modboost_proto_v2';
 
       const DEFAULT_MODULES = [
         {
-          id: 'anim-0x',
-          name: 'Animasi Instan (0x)',
+          id: 'anim-0x-v2',
+          name: 'Animasi Instan v2',
           category: 'sistem',
-          version: 'v1.0',
-          desc: 'Mematikan animasi jendela & transisi sementara agar layar terasa lebih responsif.',
-          applyCmd: 'settings put global window_animation_scale 0 && settings put global transition_animation_scale 0 && settings put global animator_duration_scale 0',
-          revertCmd: 'settings put global window_animation_scale 1 && settings put global transition_animation_scale 1 && settings put global animator_duration_scale 1',
+          version: 'v2.0',
+          desc: 'Mematikan animasi jendela, transisi, dan animator (0x) dengan fallback aman.',
+          applyCmd: 'settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0',
+          revertCmd: 'settings put global window_animation_scale 1; settings put global transition_animation_scale 1; settings put global animator_duration_scale 1',
           safe: true,
           enabled: false
         },
         {
-          id: 'trim-cache',
-          name: 'Bersih Cache Aman',
+          id: 'trim-cache-v2',
+          name: 'Bersih Cache & Proses Latar v2',
           category: 'sistem',
-          version: 'v1.1',
-          desc: 'Meminta Android membersihkan cache aplikasi tidak terpakai tanpa menghapus data.',
-          applyCmd: 'pm trim-caches 4G',
+          version: 'v2.0',
+          desc: 'Membersihkan cache aman hingga 4G dan menutup proses cache latar belakang tanpa menghapus data.',
+          applyCmd: 'pm trim-caches 4G 2>/dev/null; am kill-all 2>/dev/null; echo Selesai',
           revertCmd: '',
           safe: true,
           enabled: false
         },
         {
-          id: 'bg-dexopt',
-          name: 'Optimasi ART (bg-dexopt)',
+          id: 'bg-dexopt-v2',
+          name: 'Optimasi ART (bg-dexopt) v2',
           category: 'sistem',
-          version: 'v1.2',
-          desc: 'Menjalankan kompilasi latar belakang resmi agar aplikasi lebih cepat dibuka.',
-          applyCmd: 'cmd package bg-dexopt-job',
+          version: 'v2.0',
+          desc: 'Menjalankan kompilasi latar belakang resmi ART agar semua aplikasi lebih cepat dibuka.',
+          applyCmd: 'cmd package bg-dexopt-job 2>/dev/null || echo Dibatasi_ROM',
           revertCmd: '',
           safe: true,
           enabled: false
         },
         {
-          id: 'kill-bg',
-          name: 'Tutup Proses Latar (am kill-all)',
+          id: 'game-mode-perf-v2',
+          name: 'Game Mode API Performance v2',
           category: 'game',
-          version: 'v1.0',
-          desc: 'Membersihkan proses cache latar belakang sebelum sesi bermain game.',
-          applyCmd: 'am kill-all',
-          revertCmd: '',
-          safe: true,
-          enabled: false
-        },
-        {
-          id: 'game-mode-perf',
-          name: 'Game Mode API Performance',
-          category: 'game',
-          version: 'v1.3',
+          version: 'v2.0',
           desc: 'Mengaktifkan profil performa resmi Android 12+ pada game yang dipilih.',
-          applyCmd: 'cmd game mode performance <paket_game>',
-          revertCmd: 'cmd game mode standard <paket_game>',
+          applyCmd: 'cmd game mode performance <paket_game> 2>/dev/null; am kill-all 2>/dev/null; echo OK',
+          revertCmd: 'cmd game mode standard <paket_game> 2>/dev/null; echo Normal',
           safe: true,
           enabled: false
         },
         {
-          id: 'art-speed-profile',
-          name: 'Kompilasi Cepat Game (speed-profile)',
+          id: 'touch-responsif-v2',
+          name: 'Layar Responsif (Touch Boost) v2',
           category: 'game',
-          version: 'v1.0',
-          desc: 'Mengoptimasi profil aplikasi game agar waktu muat lebih singkat.',
-          applyCmd: 'cmd package compile -m speed-profile -f <paket_game>',
-          revertCmd: '',
+          version: 'v2.0',
+          desc: 'Respons sentuhan & ketukan lebih cepat dengan pointer speed 7, long_press 220ms, multi_press 180ms.',
+          applyCmd: 'settings put system pointer_speed 7; settings put secure long_press_timeout 220; settings put secure multi_press_timeout 180',
+          revertCmd: 'settings put system pointer_speed 0; settings put secure long_press_timeout 400; settings put secure multi_press_timeout 300',
           safe: true,
           enabled: false
         },
         {
-          id: 'touch-responsif',
-          name: 'Layar Responsif (Touch Boost)',
-          category: 'game',
-          version: 'v1.0',
-          desc: 'Mempercepat respons sentuhan & pointer aman tanpa root untuk MLBB dan game lain.',
-          applyCmd: 'settings put system pointer_speed 7 && settings put secure long_press_timeout 250 && settings put secure multi_press_timeout 200',
-          revertCmd: 'settings put system pointer_speed 0 && settings put secure long_press_timeout 400 && settings put secure multi_press_timeout 300',
-          safe: true,
-          enabled: false
-        },
-        {
-          id: 'iphone-smooth',
-          name: 'Smoothness Ala iPhone (Fluid Feel)',
+          id: 'iphone-smooth-v2',
+          name: 'Smoothness Ala iPhone v2',
           category: 'sistem',
-          version: 'v1.0',
-          desc: 'Animasi halus 0.75x ala iOS + optimasi ART agar perpindahan layar terasa mulus tanpa patah-patah.',
-          applyCmd: 'settings put global window_animation_scale 0.75 && settings put global transition_animation_scale 0.75 && settings put global animator_duration_scale 0.75 && cmd package bg-dexopt-job',
-          revertCmd: 'settings put global window_animation_scale 1 && settings put global transition_animation_scale 1 && settings put global animator_duration_scale 1',
+          version: 'v2.0',
+          desc: 'Animasi halus 0.7x ala iOS ditambah optimasi ART agar perpindahan layar mulus tanpa patah-patah.',
+          applyCmd: 'settings put global window_animation_scale 0.7; settings put global transition_animation_scale 0.7; settings put global animator_duration_scale 0.7; cmd package bg-dexopt-job 2>/dev/null || true',
+          revertCmd: 'settings put global window_animation_scale 1; settings put global transition_animation_scale 1; settings put global animator_duration_scale 1',
+          safe: true,
+          enabled: false
+        },
+        {
+          id: 'fast-launch-v2',
+          name: 'Fast Launch Game v2',
+          category: 'game',
+          version: 'v2.0',
+          desc: 'Membersihkan latar, merapikan cache, dan mengoptimasi profil ART game agar loading masuk lebih cepat.',
+          applyCmd: 'am kill-all 2>/dev/null; pm trim-caches 4G 2>/dev/null; cmd package compile -m speed-profile -f <paket_game> 2>/dev/null || echo OK',
+          revertCmd: '',
           safe: true,
           enabled: false
         }
@@ -843,12 +832,7 @@
           if (raw) {
             const parsed = JSON.parse(raw);
             if (Array.isArray(parsed.modules) && Array.isArray(parsed.games)) {
-              if (!parsed.modules.some((m) => m.id === 'touch-responsif')) {
-                parsed.modules.push(JSON.parse(JSON.stringify(DEFAULT_MODULES.find((m) => m.id === 'touch-responsif'))));
-              }
-              if (!parsed.modules.some((m) => m.id === 'iphone-smooth')) {
-                parsed.modules.push(JSON.parse(JSON.stringify(DEFAULT_MODULES.find((m) => m.id === 'iphone-smooth'))));
-              }
+
               return parsed;
             }
           }
@@ -1040,10 +1024,9 @@
                   <div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${m.enabled ? 'translate-x-5' : 'translate-x-0'}"></div>
                 </button>
               </div>
-              ${m.category === 'custom' ? `
-                <div class="mt-2.5 flex justify-end">
-                  <button type="button" data-delete-module="${escapeHtml(m.id)}" class="text-[11px] text-rose-400 hover:text-rose-300">Hapus modul</button>
-                </div>` : ''}
+              <div class="mt-2.5 flex justify-end">
+                <button type="button" data-delete-module="${escapeHtml(m.id)}" class="text-[11px] text-rose-400 hover:text-rose-300">Hapus modul</button>
+              </div>
             </div>
           `;
         }).join('');
@@ -1112,13 +1095,13 @@
           showToast('Mode Harian aktif.');
         } else if (presetName === 'seimbang') {
           state.modules.forEach((m) => {
-            m.enabled = (m.id === 'anim-0x' || m.id === 'trim-cache');
+            m.enabled = (m.id === 'anim-0x-v2' || m.id === 'trim-cache-v2');
           });
           addLog('OK', 'Preset Seimbang aktif — animasi 0x & bersih cache diterapkan.');
           showToast('Mode Seimbang aktif.');
         } else if (presetName === 'game') {
           state.modules.forEach((m) => {
-            m.enabled = (m.category === 'game' || m.id === 'anim-0x' || m.id === 'trim-cache');
+            m.enabled = (m.category === 'game' || m.id === 'anim-0x-v2' || m.id === 'trim-cache-v2');
           });
           addLog('OK', 'Preset Fokus Game aktif — profil game, animasi 0x, dan kill-all diterapkan.');
           showToast('Mode Fokus Game aktif.');
@@ -1163,7 +1146,7 @@
         activeLaunchGame = game;
         state.preset = 'game';
         state.modules.forEach((m) => {
-          m.enabled = (m.category === 'game' || m.id === 'anim-0x' || m.id === 'trim-cache');
+          m.enabled = (m.category === 'game' || m.id === 'anim-0x-v2' || m.id === 'trim-cache-v2');
         });
         saveState();
         renderAll();
