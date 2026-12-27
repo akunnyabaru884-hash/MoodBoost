@@ -99,10 +99,23 @@ class OverlayService : Service() {
         handler.post(tickRunnable)
     }
 
-    override fun onTaskRemoved(rootIntent: Intent?) {
+    private fun forceShutdownOverlay() {
+        handler.removeCallbacks(tickRunnable)
         closeAllFloating()
         hideSidebar()
+        edgeHandle?.let { try { windowManager?.removeView(it) } catch (_: Throwable) {} }
+        edgeHandle = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        } else {
+            @Suppress("DEPRECATION")
+            stopForeground(true)
+        }
         stopSelf()
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        forceShutdownOverlay()
         super.onTaskRemoved(rootIntent)
     }
 
@@ -294,7 +307,7 @@ class OverlayService : Service() {
         wrapper.addView(pillBox, FrameLayout.LayoutParams(pillW, pillH, Gravity.START or Gravity.CENTER_VERTICAL))
 
         val params = WindowManager.LayoutParams(
-            dp(28), pillH + dp(16), overlayType(),
+            dp(32), pillH + dp(20), overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL; x = 0; y = savedY }
@@ -307,14 +320,18 @@ class OverlayService : Service() {
         }
 
         var sx = 0f; var sy = 0f; var iy = 0; var opened = false; var movedY = false
-        wrapper.setOnTouchListener { _, e ->
+        wrapper.setOnTouchListener { v, e ->
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { sx = e.rawX; sy = e.rawY; iy = params.y; opened = false; movedY = false; true }
+                MotionEvent.ACTION_DOWN -> {
+                    v.parent?.requestDisallowInterceptTouchEvent(true)
+                    sx = e.rawX; sy = e.rawY; iy = params.y; opened = false; movedY = false
+                    true
+                }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = e.rawX - sx; val dy = e.rawY - sy
-                    if (!opened && dx > dp(18) && dx > abs(dy) * 1.15f) {
+                    if (!opened && dx > dp(10) && dx >= abs(dy) * 0.7f) {
                         opened = true; showSidebar()
-                    } else if (!opened && abs(dy) > dp(8)) {
+                    } else if (!opened && abs(dy) > dp(10)) {
                         movedY = true
                         val maxOff = (resources.displayMetrics.heightPixels * 0.42f).toInt()
                         params.y = (iy + dy.toInt()).coerceIn(-maxOff, maxOff)
@@ -322,9 +339,15 @@ class OverlayService : Service() {
                     }
                     true
                 }
-                MotionEvent.ACTION_UP -> {
-                    if (movedY) prefs.edit().putInt("handle_y", params.y).apply()
-                    else if (!opened && abs(e.rawX - sx) < dp(14) && abs(e.rawY - sy) < dp(14)) showSidebar()
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val dx = e.rawX - sx; val dy = e.rawY - sy
+                    if (!opened && dx > dp(10) && dx >= abs(dy) * 0.7f) {
+                        opened = true; showSidebar()
+                    } else if (movedY) {
+                        prefs.edit().putInt("handle_y", params.y).apply()
+                    } else if (!opened && abs(dx) < dp(14) && abs(dy) < dp(14)) {
+                        showSidebar()
+                    }
                     true
                 }
                 else -> false
@@ -683,23 +706,51 @@ class OverlayService : Service() {
             })
         })
         footer.addView(footerBtn("TUTUP", "#27272A", "#FFFFFF") { hideSidebar() })
-        footer.addView(footerBtn("OFF", "#450A0A", "#FCA5A5") { closeAllFloating(); hideSidebar(); stopSelf() })
+        footer.addView(footerBtn("OFF", "#450A0A", "#FCA5A5") { forceShutdownOverlay() })
         panel.addView(footer)
 
         scroll.addView(panel)
         outer.addView(scroll)
 
         val maxH = (resources.displayMetrics.heightPixels * 0.93f).toInt()
+
+        // Fullscreen transparent backdrop: tap empty screen area to close sidebar!
+        val backdrop = FrameLayout(this).apply {
+            setBackgroundColor(Color.parseColor("#55000000"))
+            setOnClickListener { hideSidebar() }
+        }
+        val panelLp = FrameLayout.LayoutParams(dp(282), maxH, Gravity.START or Gravity.CENTER_VERTICAL)
+        outer.isClickable = true
+        outer.setOnClickListener { /* Consume click inside panel so it does not close */ }
+        backdrop.addView(outer, panelLp)
+
         val params = WindowManager.LayoutParams(
-            dp(282), maxH, overlayType(),
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL; x = 0; y = 0 }
+        ).apply { gravity = Gravity.TOP or Gravity.START; x = 0; y = 0 }
         applyCutout(params)
 
-        sidebarView = outer
+        var bsx = 0f
+        backdrop.setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { bsx = e.rawX; false }
+                MotionEvent.ACTION_MOVE -> {
+                    if (bsx - e.rawX > dp(36)) { hideSidebar(); true } else false
+                }
+                else -> false
+            }
+        }
+
+        outer.translationX = -dp(290).toFloat()
+        sidebarView = backdrop
         syncHandleVisibility()
-        try { windowManager?.addView(outer, params) } catch (_: Throwable) {}
+        try {
+            windowManager?.addView(backdrop, params)
+            outer.animate().translationX(0f).setDuration(190L).start()
+        } catch (_: Throwable) {}
         updateStats()
     }
 
@@ -865,6 +916,12 @@ class OverlayService : Service() {
         hideSidebar()
         edgeHandle?.let { try { windowManager?.removeView(it) } catch (_: Throwable) {} }
         edgeHandle = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        } else {
+            @Suppress("DEPRECATION")
+            stopForeground(true)
+        }
         if (activeInstance === this) activeInstance = null
         super.onDestroy()
     }

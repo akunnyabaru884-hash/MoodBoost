@@ -105,6 +105,9 @@ class MainActivity : AppCompatActivity() {
         try {
             Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener)
         } catch (_: Throwable) {}
+        if (isFinishing) {
+            try { stopService(Intent(this, OverlayService::class.java)) } catch (_: Throwable) {}
+        }
         super.onDestroy()
     }
 
