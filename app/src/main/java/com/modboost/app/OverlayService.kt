@@ -120,15 +120,15 @@ class OverlayService : Service() {
     }
 
     private fun modeAccent(): String = when (currentMode) {
-        0 -> "#10B981"
-        1 -> "#F59E0B"
-        else -> "#FF2A4B"
+        0 -> "#6EE7B7" // Normal - soft sage green
+        1 -> "#FCD34D" // Seimbang - soft warm amber
+        else -> "#94A3B8" // X-Mode - natural titanium gray
     }
 
     private fun modeSoftBg(): String = when (currentMode) {
-        0 -> "#2610B981"
-        1 -> "#26F59E0B"
-        else -> "#2BFF2A4B"
+        0 -> "#226EE7B7"
+        1 -> "#22FCD34D"
+        else -> "#2894A3B8"
     }
 
     private fun modeLabel(): String = when (currentMode) {
@@ -276,7 +276,7 @@ class OverlayService : Service() {
         val wrapper = FrameLayout(this).apply { setBackgroundColor(Color.TRANSPARENT) }
 
         val innerBg = GradientDrawable().apply {
-            setColor(Color.parseColor("#EB080B12"))
+            setColor(Color.parseColor("#B30F172A"))
             setStroke(dp(1), Color.parseColor(modeAccent()))
             cornerRadii = floatArrayOf(0f, 0f, dp(10).toFloat(), dp(10).toFloat(), dp(10).toFloat(), dp(10).toFloat(), 0f, 0f)
         }
@@ -763,6 +763,7 @@ class OverlayService : Service() {
                 return
             }
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+            var launchedFreeform = false
             try {
                 val opts = android.app.ActivityOptions.makeBasic()
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -770,8 +771,12 @@ class OverlayService : Service() {
                     m.invoke(opts, 5) // WINDOWING_MODE_FREEFORM
                 }
                 startActivity(intent, opts.toBundle())
+                launchedFreeform = true
             } catch (_: Throwable) {
                 startActivity(intent)
+            }
+            if (!launchedFreeform) {
+                Toast.makeText(this, "HP membatasi mode mengambang untuk $label — aktifkan 'Freeform windows' di Opsi Pengembang atau pakai Split Screen.", Toast.LENGTH_LONG).show()
             }
             hideSidebar()
         } catch (_: Throwable) {
