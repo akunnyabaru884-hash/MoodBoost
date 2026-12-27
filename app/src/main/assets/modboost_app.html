@@ -461,80 +461,152 @@
         <div class="w-1.5 h-24 rounded-r-full theme-solid theme-glow opacity-90 hover:w-2.5 transition-all"></div>
       </div>
 
-      <!-- Left Sidebar Drawer: Info Performa & Jendela Mengambang -->
-      <aside id="gameSidebar" class="fixed left-0 top-0 bottom-0 w-72 max-w-[85vw] z-[70] -translate-x-full transition-transform duration-300 ease-out bg-[#090d14]/98 backdrop-blur-xl border-r theme-border shadow-2xl flex flex-col p-4 space-y-4 overflow-y-auto">
-        <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-800">
-          <div>
-            <p class="text-[10px] font-bold uppercase tracking-widest theme-text">Game Sidebar</p>
-            <h4 class="text-sm font-bold text-white">Panel Cepat & Mengambang</h4>
-          </div>
-          <button id="closeSidebarBtn" type="button" class="rounded-lg bg-surface-800 hover:bg-surface-700 border border-slate-700 text-slate-300 text-xs px-2.5 py-1.5">Tutup</button>
-        </div>
+      <!-- Left Sidebar Drawer: v5 ROG Game Genie UI -->
+      <aside id="gameSidebar" class="fixed left-0 top-0 bottom-0 w-72 max-w-[88vw] z-[70] -translate-x-full transition-transform duration-300 ease-out bg-[#06080d]/98 backdrop-blur-xl border-r theme-border shadow-2xl flex flex-col overflow-hidden">
+        <!-- Top Neon Accent Bar -->
+        <div class="h-1 w-full theme-solid shrink-0"></div>
 
-        <!-- Info Tambahan Real-time (Simulasi) -->
-        <div class="grid grid-cols-2 gap-2">
-          <div class="rog-card bg-surface-900 border border-slate-800 p-2.5">
-            <p class="text-[10px] text-slate-400">FPS Target</p>
-            <p id="sidebarFpsVal" class="text-base font-bold theme-text mt-0.5">90 FPS</p>
+        <div class="flex-1 overflow-y-auto p-3.5 space-y-3">
+          <!-- Header: Brand + Mode Badge + Live Clock -->
+          <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-800/80">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-xs font-bold tracking-widest text-white">MODBOOST</span>
+              <span id="sidebarModeBadge" class="text-[9px] font-bold px-1.5 py-0.5 rounded border theme-border theme-bg-soft theme-text uppercase">X-MODE</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span id="sidebarClockVal" class="text-[11px] font-mono text-slate-300">08:11</span>
+              <button id="closeSidebarBtn" type="button" class="rounded-lg bg-surface-800 hover:bg-surface-700 border border-slate-700 text-slate-300 text-[11px] px-2 py-1">×</button>
+            </div>
           </div>
-          <div class="rog-card bg-surface-900 border border-slate-800 p-2.5">
-            <p class="text-[10px] text-slate-400">Suhu HP</p>
-            <p id="sidebarTempVal" class="text-base font-bold text-white mt-0.5">36°C</p>
-          </div>
-          <div class="rog-card bg-surface-900 border border-slate-800 p-2.5">
-            <p class="text-[10px] text-slate-400">RAM Bebas</p>
-            <p id="sidebarRamVal" class="text-base font-bold text-cyan-300 mt-0.5">4.2 GB</p>
-          </div>
-          <div class="rog-card bg-surface-900 border border-slate-800 p-2.5">
-            <p class="text-[10px] text-slate-400">Baterai</p>
-            <p id="sidebarBatteryVal" class="text-base font-bold text-emerald-400 mt-0.5">82%</p>
-          </div>
-        </div>
 
-        <!-- Pilih Target FPS Cepat -->
-        <div class="space-y-1.5">
-          <p class="text-[11px] font-semibold text-slate-300">Mode Frame Rate</p>
-          <div class="grid grid-cols-3 gap-1.5">
-            <button type="button" data-fps-choice="60" class="fps-btn rounded-lg border border-slate-700 bg-surface-900 py-1.5 text-xs font-semibold text-slate-300 transition">60</button>
-            <button type="button" data-fps-choice="90" class="fps-btn rounded-lg border theme-border theme-bg-soft py-1.5 text-xs font-semibold theme-text transition">90</button>
-            <button type="button" data-fps-choice="120" class="fps-btn rounded-lg border border-slate-700 bg-surface-900 py-1.5 text-xs font-semibold text-slate-300 transition">120</button>
-          </div>
-        </div>
-
-        <!-- Pintasan Cepat -->
-        <div class="space-y-1.5">
-          <p class="text-[11px] font-semibold text-slate-300">Kontrol Cepat</p>
+          <!-- 2x2 Stat Cards with Live Thermal & Battery Bars -->
           <div class="grid grid-cols-2 gap-2">
-            <button id="sidebarDndBtn" type="button" class="rounded-xl border border-slate-700 bg-surface-900 p-2 text-[11px] font-medium text-slate-200 transition">DND: Mati</button>
-            <button id="sidebarBoostRamBtn" type="button" class="rounded-xl border border-slate-700 bg-surface-900 p-2 text-[11px] font-medium text-cyan-300 transition">Bersih RAM</button>
+            <div class="rounded-xl bg-[#0f1520] border border-slate-800 p-2.5">
+              <p class="text-[9px] text-slate-400 uppercase tracking-wide">FPS Target</p>
+              <p id="sidebarFpsVal" class="text-sm font-bold theme-text mt-0.5">90 FPS</p>
+            </div>
+            <div class="rounded-xl bg-[#0f1520] border border-slate-800 p-2.5">
+              <p class="text-[9px] text-slate-400 uppercase tracking-wide">Suhu HP</p>
+              <p id="sidebarTempVal" class="text-sm font-bold text-emerald-400 mt-0.5">36°C</p>
+              <div class="mt-1.5 h-1 w-full rounded-full bg-slate-800 overflow-hidden">
+                <div id="sidebarTempBar" class="h-full rounded-full bg-emerald-400 transition-all" style="width: 45%;"></div>
+              </div>
+            </div>
+            <div class="rounded-xl bg-[#0f1520] border border-slate-800 p-2.5">
+              <p class="text-[9px] text-slate-400 uppercase tracking-wide">RAM Bebas</p>
+              <p id="sidebarRamVal" class="text-sm font-bold text-cyan-300 mt-0.5">4.2 GB</p>
+            </div>
+            <div class="rounded-xl bg-[#0f1520] border border-slate-800 p-2.5">
+              <p class="text-[9px] text-slate-400 uppercase tracking-wide">Baterai</p>
+              <p id="sidebarBatteryVal" class="text-sm font-bold text-emerald-400 mt-0.5">82%</p>
+              <div class="mt-1.5 h-1 w-full rounded-full bg-slate-800 overflow-hidden">
+                <div id="sidebarBatBar" class="h-full rounded-full bg-emerald-400 transition-all" style="width: 82%;"></div>
+              </div>
+            </div>
           </div>
-        </div>
 
-        <!-- Jendela Mengambang (Floating Windows) -->
-        <div class="space-y-2 pt-1">
-          <p class="text-[11px] font-semibold text-slate-300">Jendela Mengambang</p>
-          <div class="grid grid-cols-2 gap-2">
-            <button type="button" data-open-float="hud" class="rounded-xl border border-slate-700 bg-surface-900 hover:border-slate-500 p-2.5 text-left transition">
-              <div class="text-xs font-bold text-white">Mini HUD</div>
-              <div class="text-[10px] text-slate-400">FPS & suhu</div>
-            </button>
-            <button type="button" data-open-float="notes" class="rounded-xl border border-slate-700 bg-surface-900 hover:border-slate-500 p-2.5 text-left transition">
-              <div class="text-xs font-bold text-white">Catatan</div>
-              <div class="text-[10px] text-slate-400">Info taktik</div>
-            </button>
-            <button type="button" data-open-float="chat" class="rounded-xl border border-slate-700 bg-surface-900 hover:border-slate-500 p-2.5 text-left transition">
-              <div class="text-xs font-bold text-white">Chat Mini</div>
-              <div class="text-[10px] text-slate-400">Balas cepat</div>
-            </button>
-            <button type="button" data-open-float="browser" class="rounded-xl border border-slate-700 bg-surface-900 hover:border-slate-500 p-2.5 text-left transition">
-              <div class="text-xs font-bold text-white">Panduan</div>
-              <div class="text-[10px] text-slate-400">Tips & build</div>
-            </button>
+          <!-- Mode Performa (Segmented Control) -->
+          <div class="space-y-1.5">
+            <div class="flex items-center gap-1.5">
+              <span class="w-1 h-2.5 rounded-sm theme-solid"></span>
+              <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Mode Performa</p>
+            </div>
+            <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#0c111a] border border-slate-800">
+              <button type="button" data-sidebar-mode="harian" class="sb-mode-btn rounded-lg py-1.5 text-[10px] font-bold transition">Normal</button>
+              <button type="button" data-sidebar-mode="seimbang" class="sb-mode-btn rounded-lg py-1.5 text-[10px] font-bold transition">Seimbang</button>
+              <button type="button" data-sidebar-mode="game" class="sb-mode-btn rounded-lg py-1.5 text-[10px] font-bold transition">X-Mode</button>
+            </div>
+          </div>
+
+          <!-- Mode Frame Rate (Segmented Control) -->
+          <div class="space-y-1.5">
+            <div class="flex items-center gap-1.5">
+              <span class="w-1 h-2.5 rounded-sm theme-solid"></span>
+              <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Mode Frame Rate</p>
+            </div>
+            <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#0c111a] border border-slate-800">
+              <button type="button" data-fps-choice="60" class="fps-btn rounded-lg py-1.5 text-[10px] font-bold text-slate-400 transition">60 Hz</button>
+              <button type="button" data-fps-choice="90" class="fps-btn rounded-lg py-1.5 text-[10px] font-bold border theme-border theme-bg-soft theme-text transition">90 Hz</button>
+              <button type="button" data-fps-choice="120" class="fps-btn rounded-lg py-1.5 text-[10px] font-bold text-slate-400 transition">120 Hz</button>
+            </div>
+          </div>
+
+          <!-- Kontrol Cepat (2x2 Icon Tiles) -->
+          <div class="space-y-1.5">
+            <div class="flex items-center gap-1.5">
+              <span class="w-1 h-2.5 rounded-sm theme-solid"></span>
+              <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Kontrol Cepat</p>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button id="sidebarDndBtn" type="button" class="rounded-xl border border-slate-800 bg-[#0f1520] p-2 flex items-center gap-2 text-left transition">
+                <span class="w-6 h-6 rounded-lg bg-slate-800/90 flex items-center justify-center text-xs shrink-0">🔕</span>
+                <div class="min-w-0">
+                  <div class="text-[10px] font-bold text-white truncate">DND</div>
+                  <div id="sidebarDndSub" class="text-[9px] text-slate-400">Mati</div>
+                </div>
+              </button>
+              <button id="sidebarBoostRamBtn" type="button" class="rounded-xl border border-slate-800 bg-[#0f1520] p-2 flex items-center gap-2 text-left transition">
+                <span class="w-6 h-6 rounded-lg bg-slate-800/90 flex items-center justify-center text-xs shrink-0">🚀</span>
+                <div class="min-w-0">
+                  <div class="text-[10px] font-bold text-cyan-300 truncate">Bersih RAM</div>
+                  <div class="text-[9px] text-slate-400">Kill latar</div>
+                </div>
+              </button>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button id="sidebarTouchBoostBtn" type="button" class="rounded-xl border border-slate-800 bg-[#0f1520] p-2 flex items-center gap-2 text-left transition">
+                <span class="w-6 h-6 rounded-lg bg-slate-800/90 flex items-center justify-center text-xs shrink-0">🎯</span>
+                <div class="min-w-0">
+                  <div class="text-[10px] font-bold text-white truncate">Touch Boost</div>
+                  <div id="sidebarTouchSub" class="text-[9px] text-slate-400">Mati</div>
+                </div>
+              </button>
+              <button id="sidebarBrightLockBtn" type="button" class="rounded-xl border border-slate-800 bg-[#0f1520] p-2 flex items-center gap-2 text-left transition">
+                <span class="w-6 h-6 rounded-lg bg-slate-800/90 flex items-center justify-center text-xs shrink-0">☀</span>
+                <div class="min-w-0">
+                  <div class="text-[10px] font-bold text-amber-300 truncate">Kunci Cahaya</div>
+                  <div id="sidebarBrightSub" class="text-[9px] text-slate-400">Auto ON</div>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Jendela Mengambang (2x2 Icon Tiles) -->
+          <div class="space-y-1.5">
+            <div class="flex items-center gap-1.5">
+              <span class="w-1 h-2.5 rounded-sm theme-solid"></span>
+              <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Jendela Mengambang</p>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button type="button" data-open-float="hud" class="rounded-xl border border-slate-800 bg-[#0f1520] hover:border-slate-600 p-2 flex items-center gap-2 text-left transition">
+                <span class="w-6 h-6 rounded-lg bg-slate-800/90 flex items-center justify-center text-xs shrink-0">📊</span>
+                <div><div class="text-[10px] font-bold text-white">Mini HUD</div><div class="text-[9px] text-slate-400">FPS & suhu</div></div>
+              </button>
+              <button type="button" data-open-float="notes" class="rounded-xl border border-slate-800 bg-[#0f1520] hover:border-slate-600 p-2 flex items-center gap-2 text-left transition">
+                <span class="w-6 h-6 rounded-lg bg-slate-800/90 flex items-center justify-center text-xs shrink-0">📝</span>
+                <div><div class="text-[10px] font-bold text-white">Catatan</div><div class="text-[9px] text-slate-400">Info taktik</div></div>
+              </button>
+              <button type="button" data-open-float="chat" class="rounded-xl border border-slate-800 bg-[#0f1520] hover:border-slate-600 p-2 flex items-center gap-2 text-left transition">
+                <span class="w-6 h-6 rounded-lg bg-slate-800/90 flex items-center justify-center text-xs shrink-0">⏱</span>
+                <div><div class="text-[10px] font-bold text-white">Timer Match</div><div class="text-[9px] text-slate-400">Durasi main</div></div>
+              </button>
+              <button type="button" data-open-float="browser" class="rounded-xl border border-slate-800 bg-[#0f1520] hover:border-slate-600 p-2 flex items-center gap-2 text-left transition">
+                <span class="w-6 h-6 rounded-lg bg-slate-800/90 flex items-center justify-center text-xs shrink-0">🎮</span>
+                <div><div class="text-[10px] font-bold text-white">Panduan</div><div class="text-[9px] text-slate-400">Tips stabil</div></div>
+              </button>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button type="button" id="openFloatWaBtn" class="rounded-xl border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 p-2 flex items-center gap-2 text-left transition">
+                <span class="w-6 h-6 rounded-lg bg-emerald-500/20 flex items-center justify-center text-xs shrink-0">💬</span>
+                <div><div class="text-[10px] font-bold text-emerald-300">WhatsApp</div><div class="text-[9px] text-slate-400">Mini window</div></div>
+              </button>
+              <button type="button" id="openFloatTiktokBtn" class="rounded-xl border border-pink-500/35 bg-pink-500/10 hover:bg-pink-500/20 p-2 flex items-center gap-2 text-left transition">
+                <span class="w-6 h-6 rounded-lg bg-pink-500/20 flex items-center justify-center text-xs shrink-0">🎵</span>
+                <div><div class="text-[10px] font-bold text-pink-300">TikTok</div><div class="text-[9px] text-slate-400">Mini window</div></div>
+              </button>
+            </div>
           </div>
         </div>
-        <p class="text-[10px] text-slate-400 leading-relaxed pt-1 border-t border-slate-800">
-          Tips: Gesek tepi kiri layar ke kanan untuk membuka panel ini kapan saja saat bermain.
-        </p>
       </aside>
 
       <!-- Floating Windows Layer (Draggable) -->
@@ -686,6 +758,28 @@
           revertCmd: '',
           safe: true,
           enabled: false
+        },
+        {
+          id: 'touch-responsif',
+          name: 'Layar Responsif (Touch Boost)',
+          category: 'game',
+          version: 'v1.0',
+          desc: 'Mempercepat respons sentuhan & pointer aman tanpa root untuk MLBB dan game lain.',
+          applyCmd: 'settings put system pointer_speed 7 && settings put secure long_press_timeout 250 && settings put secure multi_press_timeout 200',
+          revertCmd: 'settings put system pointer_speed 0 && settings put secure long_press_timeout 400 && settings put secure multi_press_timeout 300',
+          safe: true,
+          enabled: false
+        },
+        {
+          id: 'iphone-smooth',
+          name: 'Smoothness Ala iPhone (Fluid Feel)',
+          category: 'sistem',
+          version: 'v1.0',
+          desc: 'Animasi halus 0.75x ala iOS + optimasi ART agar perpindahan layar terasa mulus tanpa patah-patah.',
+          applyCmd: 'settings put global window_animation_scale 0.75 && settings put global transition_animation_scale 0.75 && settings put global animator_duration_scale 0.75 && cmd package bg-dexopt-job',
+          revertCmd: 'settings put global window_animation_scale 1 && settings put global transition_animation_scale 1 && settings put global animator_duration_scale 1',
+          safe: true,
+          enabled: false
         }
       ];
 
@@ -749,6 +843,12 @@
           if (raw) {
             const parsed = JSON.parse(raw);
             if (Array.isArray(parsed.modules) && Array.isArray(parsed.games)) {
+              if (!parsed.modules.some((m) => m.id === 'touch-responsif')) {
+                parsed.modules.push(JSON.parse(JSON.stringify(DEFAULT_MODULES.find((m) => m.id === 'touch-responsif'))));
+              }
+              if (!parsed.modules.some((m) => m.id === 'iphone-smooth')) {
+                parsed.modules.push(JSON.parse(JSON.stringify(DEFAULT_MODULES.find((m) => m.id === 'iphone-smooth'))));
+              }
               return parsed;
             }
           }
@@ -1138,7 +1238,71 @@
         if (open) {
           gameSidebar.classList.remove('-translate-x-full');
           gameSidebar.classList.add('translate-x-0');
-          document.getElementById('sidebarTempVal').textContent = state.tempC + '°C';
+          const tEl = document.getElementById('sidebarTempVal');
+          const tBar = document.getElementById('sidebarTempBar');
+          const tPct = Math.max(10, Math.min(100, ((state.tempC - 26) / 22) * 100));
+          const tCol = state.tempC >= 42 ? '#ef4444' : (state.tempC >= 39 ? '#f59e0b' : '#10b981');
+          tEl.textContent = state.tempC + '°C';
+          tEl.style.color = tCol;
+          if (tBar) { tBar.style.width = tPct + '%'; tBar.style.backgroundColor = tCol; }
+          const bBar = document.getElementById('sidebarBatBar');
+          if (bBar) bBar.style.width = realBatteryPct + '%';
+          const cEl = document.getElementById('sidebarClockVal');
+          if (cEl) cEl.textContent = nowTime().slice(0, 5);
+          const mBadge = document.getElementById('sidebarModeBadge');
+          const modeTxt = { harian: 'NORMAL', seimbang: 'SEIMBANG', game: 'X-MODE', custom: 'CUSTOM' };
+          if (mBadge) mBadge.textContent = modeTxt[state.preset] || 'X-MODE';
+          let touchBoostOn = false;
+      let brightLocked = false;
+      document.getElementById('sidebarTouchBoostBtn').addEventListener('click', (e) => {
+        touchBoostOn = !touchBoostOn;
+        document.getElementById('sidebarTouchSub').textContent = touchBoostOn ? 'Aktif' : 'Mati';
+        e.currentTarget.className = 'rounded-xl border p-2 flex items-center gap-2 text-left transition ' +
+          (touchBoostOn ? 'theme-border theme-bg-soft' : 'border-slate-800 bg-[#0f1520]');
+        const cmd = touchBoostOn
+          ? 'settings put system pointer_speed 7 && settings put secure long_press_timeout 250'
+          : 'settings put system pointer_speed 0 && settings put secure long_press_timeout 400';
+        if (isNativeAndroid) execNativeCmd(cmd, 'Touch Boost');
+        else addLog('OK', (touchBoostOn ? 'Touch Boost aktif -> ' : 'Touch Boost normal -> ') + cmd);
+        showToast(touchBoostOn ? 'Touch Boost aktif.' : 'Touch Boost dimatikan.');
+      });
+
+      document.getElementById('openFloatWaBtn').addEventListener('click', () => {
+        if (isNativeAndroid && window.AndroidBridge.openAppFloating) {
+          window.AndroidBridge.openAppFloating('com.whatsapp');
+        } else {
+          addLog('INFO', 'Simulasi jendela mengambang: WhatsApp (com.whatsapp)');
+          showToast('Di APK, ini membuka WhatsApp dalam mode jendela/split-screen.');
+        }
+        setSidebarOpen(false);
+      });
+
+      document.getElementById('openFloatTiktokBtn').addEventListener('click', () => {
+        if (isNativeAndroid && window.AndroidBridge.openAppFloating) {
+          window.AndroidBridge.openAppFloating('com.ss.android.ugc.trill');
+        } else {
+          addLog('INFO', 'Simulasi jendela mengambang: TikTok (com.ss.android.ugc.trill)');
+          showToast('Di APK, ini membuka TikTok dalam mode jendela/split-screen.');
+        }
+        setSidebarOpen(false);
+      });
+
+      document.getElementById('sidebarBrightLockBtn').addEventListener('click', (e) => {
+        brightLocked = !brightLocked;
+        document.getElementById('sidebarBrightSub').textContent = brightLocked ? 'Terkunci' : 'Auto ON';
+        e.currentTarget.className = 'rounded-xl border p-2 flex items-center gap-2 text-left transition ' +
+          (brightLocked ? 'theme-border theme-bg-soft' : 'border-slate-800 bg-[#0f1520]');
+        const cmd = brightLocked ? 'settings put system screen_brightness_mode 0' : 'settings put system screen_brightness_mode 1';
+        if (isNativeAndroid) execNativeCmd(cmd, 'Kunci Kecerahan');
+        else addLog('OK', (brightLocked ? 'Kecerahan dikunci -> ' : 'Auto-brightness aktif -> ') + cmd);
+        showToast(brightLocked ? 'Kecerahan layar dikunci.' : 'Kecerahan otomatis aktif.');
+      });
+
+      document.querySelectorAll('.sb-mode-btn').forEach((mb) => {
+            const act = mb.dataset.sidebarMode === state.preset;
+            mb.className = 'sb-mode-btn rounded-lg py-1.5 text-[10px] font-bold transition ' +
+              (act ? 'border theme-border theme-bg-soft theme-text' : 'text-slate-400 border border-transparent');
+          });
           document.getElementById('sidebarRamVal').textContent = ramFreeGb.toFixed(1) + ' GB';
           document.getElementById('sidebarFpsVal').textContent = targetFps + ' FPS';
         } else {
@@ -1187,11 +1351,19 @@
 
       document.getElementById('sidebarDndBtn').addEventListener('click', (e) => {
         dndEnabled = !dndEnabled;
-        e.currentTarget.textContent = dndEnabled ? 'DND: Aktif' : 'DND: Mati';
-        e.currentTarget.className = 'rounded-xl border p-2 text-[11px] font-medium transition ' +
-          (dndEnabled ? 'theme-border theme-bg-soft theme-text' : 'border-slate-700 bg-surface-900 text-slate-200');
+        const sub = document.getElementById('sidebarDndSub');
+        if (sub) sub.textContent = dndEnabled ? 'Aktif' : 'Mati';
+        e.currentTarget.className = 'rounded-xl border p-2 flex items-center gap-2 text-left transition ' +
+          (dndEnabled ? 'theme-border theme-bg-soft' : 'border-slate-800 bg-[#0f1520]');
         addLog('OK', dndEnabled ? 'settings put global zen_mode 1 (Jangan Ganggu aktif)' : 'settings put global zen_mode 0 (Jangan Ganggu mati)');
         showToast(dndEnabled ? 'Mode Jangan Ganggu aktif.' : 'Mode Jangan Ganggu dimatikan.');
+      });
+
+      document.querySelectorAll('.sb-mode-btn').forEach((mb) => {
+        mb.addEventListener('click', () => {
+          applyPreset(mb.dataset.sidebarMode);
+          setSidebarOpen(true);
+        });
       });
 
       document.getElementById('sidebarBoostRamBtn').addEventListener('click', () => {

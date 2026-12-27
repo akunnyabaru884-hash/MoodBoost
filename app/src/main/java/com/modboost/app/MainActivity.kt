@@ -209,6 +209,33 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun openAppFloating(packageName: String): Boolean {
+            return try {
+                val intent = packageManager.getLaunchIntentForPackage(packageName)
+                    ?: (if (packageName == "com.ss.android.ugc.trill") packageManager.getLaunchIntentForPackage("com.zhiliaoapp.musically") else null)
+                if (intent != null) {
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+                    try {
+                        val opts = android.app.ActivityOptions.makeBasic()
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                            val m = opts.javaClass.getMethod("setLaunchWindowingMode", Int::class.javaPrimitiveType)
+                            m.invoke(opts, 5) // WINDOWING_MODE_FREEFORM
+                        }
+                        startActivity(intent, opts.toBundle())
+                    } catch (_: Throwable) {
+                        startActivity(intent)
+                    }
+                    true
+                } else {
+                    runOnUiThread { Toast.makeText(this@MainActivity, "Aplikasi tidak terpasang.", Toast.LENGTH_SHORT).show() }
+                    false
+                }
+            } catch (_: Throwable) {
+                false
+            }
+        }
+
+        @JavascriptInterface
         fun launchGame(packageName: String): Boolean {
             return try {
                 val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
